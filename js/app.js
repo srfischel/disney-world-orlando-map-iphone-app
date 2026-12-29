@@ -61,7 +61,8 @@ const picks = i => {
   return `<div class="picks">${vs.map(v => `<div class="pk-${v[0]}">${duck(T.people.indexOf(v[1]), 40)}<p><span>${esc(v[1])}'s pick</span><b>${esc(w[v[2]])}</b>${esc(w[v[2] + 1])}</p></div>`).join('')}</div>`;
 };
 // Every stop says what kind it is: Must-do or Optional, plus Pass or Reserved when there's one.
-const tags = i => `<span class="tags"><span class="tag ${i.m ? 'must' : 'opt'}">${i.m ? 'Must-do' : 'Optional'}</span>${i.bk ? '<span class="tag pass">Pass</span>' : ''}${i.rs ? '<span class="tag res">Reserved</span>' : ''}</span>`;
+// Meals, travel and hotel stops aren't things you'd skip, so they never say Optional.
+const tags = i => { const t = `${i.m ? '<span class="tag must">Must-do</span>' : T.M[i.id]?.length > 2 ? '<span class="tag opt">Optional</span>' : ''}${i.bk ? '<span class="tag pass">Pass</span>' : ''}${i.rs ? '<span class="tag res">Reserved</span>' : ''}`; return t && `<span class="tags">${t}</span>`; };
 const passLine = i => !i.bk ? '' : `<p class="passes">${i.bk.map(b => { const t = get('time:' + b[0]); return `<span><b>${esc(b[1])}</b> ${t ? `pass at ${fmt(t)}` : T.B.find(x => x[1] === b[0])?.[5] ? 'pass, book it that day' : 'pass, no time yet'}</span>`; }).join('')}</p>`;
 function when(i) {
   const t = now(); if (t.day !== day) return i.tm;
@@ -95,17 +96,28 @@ function today() {
 <div id="days" role="group" aria-label="Days">${T.D.map((q, i) => `<button data-day="${i + 1}" class="${i + 1 === day ? 'on' : ''}" aria-pressed="${i + 1 === day}" aria-label="${q.w}, ${T.NM[i]}"><small>${q.w.slice(0, 3)}</small>${+dateOf(i + 1).slice(-2)}</button>`).join('')}</div>
 <div class="hd"><h1>${esc(T.NM[day - 1])}</h1>${wx ? `<button class="wx" data-wx="1" aria-label="Weather">${nowWx ? `<b>${LIVE.wx.now[0]}°</b>` : `<b>${wx.hi}°</b>`}<span>${wx.rain >= 30 ? `${wx.rain}% rain` : sky(wx.code)}</span></button>` : '<i></i>'}
 <p>${k ? `${k} of ${a.length} finished` : esc(d.t)}${until > 0 ? `, ${until} ${until === 1 ? 'day' : 'days'} to go` : ''}</p>${sunBtn()}</div></div>${pic}</header>
-<div class="page">${n ? `<section id="card"><div class="top"><p class="tm">${esc(when(n))}</p><button class="whole" data-whole="1">Whole day<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></button></div><button class="x" data-stop="${n.id}"><h2>${esc(n.n)}</h2>${tags(n)}<p>${esc(n.b)}</p></button>${passLine(n)}
+<div class="page">${n ? `<section id="card"><div class="top"><p class="tm">${esc(when(n))}</p><button class="whole" data-whole="1">Whole day<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></button></div><button class="x" data-stop="${n.id}"><h2>${esc(n.n)}</h2>${tags(n)}</button><div class="ds"><p id="ds">${esc(n.b)}</p><button data-more="1" hidden>More</button></div>${passLine(n)}
 ${n.pf || (dist !== null && dist !== undefined) ? `<p class="s">${[n.pf ? 'Bathroom first.' : '', dist !== null && dist !== undefined ? `It's ${walk(dist)}.` : ''].join(' ')}</p>` : ''}
 <div class="row"><button class="go" data-do="${n.id}">Done</button><button class="line" data-sk="${n.id}">Skip</button></div>
 ${late1 ? `<button class="wide" data-catch="${late1.id}">Running late? Jump to ${esc(late1.n)}</button>` : ''}
-${n.alt || bo ? `<div class="help ${n.alt && bo ? '' : 'one'}">${n.alt ? `<button data-alt="1">${ICON.b}Plan B</button>` : ''}${bo ? `<button data-bail="1">${ICON.out}Bail out</button>` : ''}</div>` : ''}${picks(n)}</section>`
+${n.alt || bo ? `<div class="help ${n.alt && bo ? '' : 'one'}">${n.alt ? `<button class="pb" data-alt="1">${ICON.b}Plan B</button>` : ''}${bo ? `<button data-bail="1">${ICON.out}Bail out</button>` : ''}</div>` : ''}${picks(n)}</section>`
     : `<section id="card"><div class="top"><h2>That's the day</h2><button class="whole" data-whole="1">Whole day<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></button></div><p>${esc(d.n)}</p>${bo ? `<div class="help one"><button data-bail="1">${ICON.out}Bail out</button></div>` : ''}</section>`}
 ${finder}
 ${d.intro ? `<p class="note">${esc(d.intro)}</p>` : ''}
 <h2 class="sech" id="whole">The whole day</h2></div>${trailMap(a, n)}
 <div class="page">${n ? `<p class="note">${esc(d.n)}</p>` : ''}</div>`;
-  drawTrail($('trail'));
+  drawTrail($('trail')); fitCard();
+}
+// Long descriptions stop at two lines with a More button, and the picture gives up some sky, so every button on the card shows.
+function fitCard() {
+  const p = $('ds'), pic = $('pic'), more = view.querySelector('[data-more]'); if (!pic) return;
+  if (p) more.hidden = p.scrollHeight <= p.clientHeight + 2;
+  pic.style.height = ''; const last = view.querySelector('#card .help') || view.querySelector('#card .row'); if (!last || S.me.sun) return;
+  const full = pic.offsetWidth * 230 / 390, over = last.getBoundingClientRect().bottom + view.scrollTop + 10 - view.getBoundingClientRect().bottom;
+  if (over > 0) pic.style.height = Math.max(46, full - over) + 'px';
+  pic.classList.toggle('cut', over > 4);
+  // keep the next stop and the ducks inside what's left of the picture
+  const inn = pic.querySelector('.in'); inn.style.bottom = ''; const tops = [...pic.querySelectorAll('.mk.at,.wk')].map(e => e.getBoundingClientRect().top), gap = Math.min(...tops) - pic.getBoundingClientRect().top - 3; if (gap < 0) inn.style.bottom = gap + 'px';
 }
 // The day as one long painted path. Each stop is a landmark, with its words on a plain label.
 function trailMap(a, n) {
@@ -129,7 +141,7 @@ function openStop(id) {
   const i = stopById(id), x = i.x || {}, m = T.M[id], p = spot(i), order = [...Object.keys(x).filter(k => k.startsWith('Team')), 'Look for', 'Secret', 'Eat', 'Ride', 'Bathroom', 'Sit', 'Tip'];
   sheet(`<p class="tm">${esc(i.tm)}${m ? ' · ' + esc(m[0]) : ''}</p><h2>${esc(i.n)}</h2>${tags(i)}<p>${esc(i.b)}</p>${passLine(i)}${m?.[1] ? `<p><b>Main thing:</b> ${esc(m[1])}</p>` : ''}
 <div class="row">${over(i) ? `<button class="line" data-un="${id}">Put it back</button>` : `<button class="go" data-do="${id}">Done</button><button class="line" data-sk="${id}">Skip</button>`}</div>
-${i.alt ? `<div class="box"><b>Plan B</b><br>${esc(i.alt)}</div>` : ''}${picks(i)}
+${i.alt ? `<div class="box pb"><b>Plan B</b><br>${esc(i.alt)}</div>` : ''}${picks(i)}
 <dl>${order.filter(k => x[k]).map(k => `<dt>${esc(T.LB[k] || k)}</dt><dd>${esc(x[k])}</dd>`).join('')}</dl>
 ${parkOf(i) ? `<h3>Nearby</h3>${finder}` : ''}<div class="row even">${p ? `<button data-show="${id}">Show on map</button>` : ''}<button data-snap="${id}">Add a photo</button></div>`, e => {
     const b = e.target.closest('button')?.dataset; if (!b) return;
@@ -303,14 +315,15 @@ function render() {
   const y = view.scrollTop; (SUB[tab] || TABS[tab][2])(); view.scrollTop = y;
   document.querySelectorAll('#tabs button').forEach(b => { const o = b.dataset.tab === (SUB[tab] ? 'guide' : tab); b.classList.toggle('on', o); if (o) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
 }
-addEventListener('resize', () => { if (tab === 'today' && $('trail')) drawTrail($('trail')); });
-document.fonts?.ready.then(() => { if ($('trail')) drawTrail($('trail')); });
+addEventListener('resize', () => { if (tab === 'today' && $('trail')) { drawTrail($('trail')); fitCard(); } });
+document.fonts?.ready.then(() => { if ($('trail')) { drawTrail($('trail')); fitCard(); } });
 let q = 0; const soon = () => { if (!q) q = requestAnimationFrame(() => { q = 0; render(); }); };
 
 view.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.sun) { setMe('sun', !S.me.sun); }
   else if (d.whole) $('whole').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  else if (d.more) { $('ds').classList.add('all'); b.hidden = true; }
   else if (d.owl) { buzz(); toast('You found today\'s owl!'); }
   else if (d.day) { day = +d.day; const p = parkOf(nextStop(day) || stops(day)[0]) || parkOf(stops(day).find(parkOf) || {}); if (p) park = p; render(); }
   else if (d.stop) openStop(d.stop);

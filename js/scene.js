@@ -36,18 +36,29 @@ ${tree(-40, 236, 1.100, midB, mid)}${tree(8, 238, .8, midB, far)}${tree(384, 234
 // Where the painted path runs, in the picture's own 390 x 230 units. The path comes toward us, so things grow as it nears.
 const PATH = [[-30.0,216.0],[-24.4,216.2],[-18.7,216.5],[-13.1,216.8],[-7.4,217.1],[-1.8,217.4],[3.8,217.8],[9.5,218.1],[15.1,218.3],[20.8,218.6],[26.4,218.8],[32.0,218.9],[37.7,219.0],[43.3,219.1],[49.0,219.0],[54.6,218.9],[60.3,218.6],[65.9,218.3],[71.5,217.9],[77.2,217.5],[82.8,217.0],[88.4,216.5],[94.0,215.9],[99.7,215.4],[105.3,214.9],[110.9,214.5],[116.5,214.0],[122.2,213.7],[127.8,213.4],[133.5,213.1],[139.1,213.0],[144.7,213.0],[150.4,213.1],[156.0,213.2],[161.7,213.4],[167.3,213.7],[173.0,214.0],[178.6,214.4],[184.2,214.7],[189.9,215.1],[195.5,215.5],[201.1,215.8],[206.8,216.2],[212.4,216.5],[218.0,216.7],[223.7,216.9],[229.3,217.0],[235.0,217.0],[240.6,216.9],[246.3,216.8],[251.9,216.6],[257.6,216.3],[263.2,216.0],[268.8,215.7],[274.5,215.3],[280.1,214.9],[285.7,214.4],[291.3,213.8],[296.9,213.2],[302.5,212.5],[308.1,211.6],[313.7,210.7],[319.2,209.6],[324.7,208.4],[330.2,206.9],[335.6,205.3],[340.9,203.4],[346.0,201.0],[350.0,197.2],[346.4,193.2],[341.2,190.9],[335.9,189.1],[330.4,187.6],[324.9,186.3],[319.4,185.2],[313.8,184.3],[308.2,183.5],[302.6,183.0],[297.0,182.7],[291.3,182.4],[285.7,182.2],[280.1,182.0],[274.4,181.9],[268.8,181.8],[263.1,181.7],[257.5,181.6],[251.8,181.5],[246.2,181.4],[240.5,181.2],[234.9,181.0],[229.3,180.7],[223.6,180.5],[218.0,180.3],[212.3,180.1],[206.7,179.9],[201.0,179.6],[195.4,179.4],[189.8,179.2],[184.1,178.9],[178.5,178.6],[172.9,178.2],[167.2,177.7],[161.6,177.2],[156.0,176.5],[150.4,175.6],[144.9,174.5],[139.4,173.2],[134.0,171.5],[128.9,169.0],[130.8,165.3],[136.1,163.5],[141.6,162.1],[147.1,160.9],[152.7,159.9],[158.3,159.0],[163.9,158.4],[169.5,157.9],[175.1,157.4],[180.7,157.0],[186.4,156.5],[192.0,156.0]];
 const PAINTED = { ep: 1 };
-export const BAND = { day: '#DCE9EA', night: '#2B3557' };
+export const BAND = { day: '#DCE9EA', night: '#1E2C66' };
 const onPath = t => { const i = Math.max(0, Math.min(120, t * 120)), a = PATH[Math.floor(i)], b = PATH[Math.ceil(i)], f = i % 1; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
 const pc = (x, y) => `left:${(x / 3.9).toFixed(2)}%;top:${(y / 2.3).toFixed(2)}%`;
 // parts: old drawings for parks not painted yet; marks: 'done' | 'skip' | '' per stop; at: which stop the ducks are at
 export function scene({ day = 0, night = false, park = '', parts = [], art = {}, marks = [], at = 0 }) {
   const n = marks.length, painted = PAINTED[park], spot = i => painted ? .235 + .735 * (n > 1 ? i / (n - 1) : .5) : null;
   const pos = i => painted ? onPath(spot(i)) : (([x, y]) => [x, y - 60])(trail(n > 1 ? i / (n - 1) : .5));
-  const ducks = [3, 2, 1, 0].map((k, i) => {
-    const back = 4 - i, t = painted ? spot(at) - back * .036 : null, [x, y] = painted ? onPath(t) : [Math.max(96, pos(at)[0]) - back * 23, pos(at)[1] - 4];
-    const left = painted && onPath(t + .01)[0] < x, s = (painted ? 25 + (y - 150) * .17 : 30) * (k > 1 ? 1.06 : .92);
-    return `<span class="wk${left ? ' lf' : ''}" style="${pc(x, y + 1)};width:${(s / 3.9).toFixed(2)}%;z-index:${Math.round(y)}"><img src="art/duck-${k}.webp" alt=""></span>`;
-  }).join('');
+  // The family stands two by two right beside the next stop, in the closest open spot that covers no marker.
+  const all = marks.map((m, i) => { const [x, y] = pos(i), r = i === at && !m ? 12 : m === 'done' ? 9.5 : 7; return [x - r, y - r, x + r, y + r]; }), [mx, my] = n ? pos(at) : [195, 200];
+  let spotAt = null;
+  const off = (b, q) => Math.hypot(Math.max(b[0] - q[2], q[0] - b[2], 0), Math.max(b[1] - q[3], q[1] - b[3], 0));
+  for (const S of [23, 20, 18, 16]) {
+    const w = S * 1.86, h = S * 1.36; let best = 1e9;
+    for (let x = mx - 70; x <= mx + 70; x += 2) for (let y = my - 50; y <= my + 40; y += 2) {
+      const b = [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; if (b[0] < 3 || b[2] > 387 || b[3] > 224 || b[1] < 118) continue;
+      const own = off(b, all[at] || [mx, my, mx, my]), other = Math.min(99, ...all.filter((q, i) => i !== at).map(q => off(b, q)));
+      if (own < .5 || other < 1.5 || own > 9 || other < own + 1) continue; // closest to the next stop, touching nothing
+      const cost = own + Math.max(0, 8 - other) * .5 + Math.abs(y + h / 2 - my) * .05; if (cost < best) { best = cost; spotAt = { x, y, S, w, h }; }
+    }
+    if (spotAt) break;
+  }
+  const q = spotAt || { x: mx, y: my - 26, S: 17, w: 32, h: 23 }, turn = mx < q.x - 2;
+  const ducks = n ? [3, 2, 1, 0].map((k, i) => { const back = i < 2, side = i % 2 ? 1 : -1; return `<span class="wk${turn ? ' lf' : ''}" style="${pc(q.x + side * q.S * .43 + (back ? 1.5 : 0), q.y + q.h / 2 - (back ? q.S * .42 : 0))};width:${(q.S / 3.9).toFixed(2)}%;z-index:${back ? 1 : 2}"><img src="art/duck-${k}.webp" alt=""></span>`; }).join('') : '';
   return `<div id="pic" aria-hidden="true"><div class="in">${painted ? `<img class="bgp" src="art/scene-${park}-${night ? 'night' : 'day'}.webp" alt="">` : drawn({ day, night, parts, art, marks: [], at })}${night ? '' : '<i class="tw" style="left:27%;top:30%"></i><i class="tw" style="left:55%;top:47%;animation-delay:.8s"></i><i class="tw" style="left:81%;top:26%;animation-delay:1.5s"></i>'}
 ${marks.map((m, i) => { const [x, y] = pos(i); return `<i class="mk ${m} ${i === at && !m ? 'at' : ''}" style="${pc(x, y)}">${m === 'done' ? TICK : ''}</i>`; }).join('')}${n ? ducks : ''}</div></div>`;
 }
