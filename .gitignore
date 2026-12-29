@@ -1,0 +1,15 @@
+# Private: never commit these
+orlando-trip-private/
+family-code.txt
+room-id.txt
+trip.json
+firestore.rules
+.env*
+*.pem
+*.key
+*.zip
+# Installed packages and test output
+node_modules/
+shots/
+*.log
+.DS_Store

@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // One room only. Its name comes from the family code, so nobody can reach it without the code.
+    match /trips/{room}/kv/{key} {
+      function ok() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['v', 'at', 'by']) && d.at is int && d.by is string && d.by.size() < 40
+          && (!(d.v is string) || d.v.size() < 2000) && key.size() < 80;
+      }
+      allow read: if room == 'ROOM_ID';
+      allow create: if room == 'ROOM_ID' && ok();
+      allow update: if room == 'ROOM_ID' && ok() && request.resource.data.at > resource.data.at;
+    }
+  }
+}
