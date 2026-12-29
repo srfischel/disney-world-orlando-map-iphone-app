@@ -68,7 +68,7 @@ export async function mountMap(view, o) {
   $('me').classList.toggle('on', !!geo.pos);
   $('nh').firstChild.textContent = f === 'next' ? (o.next ? 'Next stop here' : 'No stops left today') : 'Nearest ' + KIND[f][0].toLowerCase();
   $('near').innerHTML = `<p class="s">${geo.err ? esc(geo.err) : inPark ? 'Walking times from where you are.' : from && f !== 'next' ? `Walking times from ${esc(o.next.n)}, your next stop here.` : 'Walking times show once you\'re in the park.'}</p>${geo.pos || geo.on ? '' : '<div class="row" style="grid-template-columns:1fr"><button class="go" data-loc="1">Use my location</button></div>'}
-${list.slice(0, 40).map((p, i) => `<button class="it" data-i="${i}"><span class="dot" style="background:${KIND[f][1]}"></span><span><b>${esc(p.n)}</b><span class="s">${esc(p.note || p.tm || (p.best ? 'From your guide' : ''))}${p.p ? '' : ' Not pinned on the map.'}</span></span><span class="n s">${p.d !== null && !(f === 'next' && !inPark) ? walk(p.d).replace(' walk', '') : ''}</span></button>`).join('')}`;
+${list.slice(0, 40).map((p, i) => `<button class="it" data-i="${i}"><span class="dot" style="background:${KIND[f][1]}"></span><span><b>${esc(p.n)}</b><span class="s">${esc([p.note || p.tm || (p.best ? 'From your guide' : ''), p.p ? '' : 'Not pinned on the map.'].filter(Boolean).join('. ').replace(/([.!?])\. /, '$1 '))}</span></span><span class="n s">${p.d !== null && !(f === 'next' && !inPark) ? walk(p.d).replace(' walk', '') : ''}</span></button>`).join('')}`;
 }
 
 // ---- pins and labels ----

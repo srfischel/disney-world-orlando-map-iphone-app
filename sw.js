@@ -1,5 +1,5 @@
 // Saves the whole app on the phone. Everything opens from the saved copy; a new version replaces it as one piece.
-const CACHE = 'trail-3959fe8004';
+const CACHE = 'trail-afe9e37768';
 const FILES = [
  "./",
  "app.css",
