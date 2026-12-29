@@ -1,6 +1,6 @@
 import { $, esc, S, get, put, setMe, onChange, unlock, unlockSaved, setClock, now, toMin, fmt, span, ago, geo, onGeo, locate, metres, walk } from './core.js';
 import { L as LIVE, weather, waits, waitFor, sky } from './live.js';
-import { scene, duck, soften } from './scene.js';
+import { scene, duck, soften, landmark, scenery, drawTrail, BAND, TICK } from './scene.js';
 import { sync, startSync } from './sync.js';
 import * as photos from './photos.js';
 import { mountMap } from './map.js';
@@ -83,28 +83,37 @@ function catchUp(id) {
 }
 
 // ---- Today ----
+const sunBtn = () => `<button class="sun" data-sun="1" aria-pressed="${!!S.me.sun}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>${S.me.sun ? 'Show art' : 'Bright sun'}</button>`;
 function today() {
   const d = T.D[day - 1], a = stops(day), n = nextStop(day), t = now(), wx = LIVE.wx?.days[dateOf(day)], k = a.filter(over).length;
   const until = 1 - t.day, late1 = behind(), dist = n && far(spot(n)), bo = T.BO[day];
-  const late = a.filter(i => !over(i) && i !== n), past = a.filter(over);
   const nowWx = t.day === day && LIVE.wx && Date.now() - LIVE.wx.at < 72e5;
   const night = matchMedia('(prefers-color-scheme:dark)').matches || (t.day === day && (t.min >= 1080 || t.min < 360));
-  const pic = scene({ day: day - 1, night, parts: T.scene[day - 1], art: T.art, marks: a.map(i => has('done:' + i.id) ? 'done' : has('skip:' + i.id) ? 'skip' : ''), at: n ? a.indexOf(n) : a.length - 1 });
-  view.innerHTML = `<header id="hero" class="${night ? 'night' : ''}" style="background:linear-gradient(${pic.sky[0]},${pic.sky[1]} 78%)">${pic.svg}
+  const here = parkOf(n || a.at(-1)) || parkOf(a.find(parkOf) || {});
+  const pic = scene({ day: day - 1, night, park: here, parts: T.scene[day - 1], art: T.art, marks: a.map(i => has('done:' + i.id) ? 'done' : has('skip:' + i.id) ? 'skip' : ''), at: n ? a.indexOf(n) : a.length - 1 });
+  view.innerHTML = `<header id="hero" class="${night ? 'night' : ''}" style="--band:${BAND[night ? 'night' : 'day']}"><div class="band">
 <div id="days" role="group" aria-label="Days">${T.D.map((q, i) => `<button data-day="${i + 1}" class="${i + 1 === day ? 'on' : ''}" aria-pressed="${i + 1 === day}" aria-label="${q.w}, ${T.NM[i]}"><small>${q.w.slice(0, 3)}</small>${+dateOf(i + 1).slice(-2)}</button>`).join('')}</div>
-<div class="hd"><div><h1>${esc(T.NM[day - 1])}</h1><p>${k ? `${k} of ${a.length} finished` : esc(d.t)}${until > 0 ? `, ${until} ${until === 1 ? 'day' : 'days'} to go` : ''}</p></div>
-${wx ? `<button class="wx" data-wx="1" aria-label="Weather">${nowWx ? `<b>${LIVE.wx.now[0]}°</b>` : `<b>${wx.hi}°</b>`}<span>${wx.rain >= 30 ? `${wx.rain}% rain` : sky(wx.code)}</span></button>` : ''}</div></header>
-<div class="page">${n ? `<section id="card"><button class="x" data-stop="${n.id}"><p class="a">${esc(when(n))}</p><h2>${esc(n.n)}</h2>${tags(n)}<p>${esc(n.b)}</p></button>${passLine(n)}
+<div class="hd"><h1>${esc(T.NM[day - 1])}</h1>${wx ? `<button class="wx" data-wx="1" aria-label="Weather">${nowWx ? `<b>${LIVE.wx.now[0]}°</b>` : `<b>${wx.hi}°</b>`}<span>${wx.rain >= 30 ? `${wx.rain}% rain` : sky(wx.code)}</span></button>` : '<i></i>'}
+<p>${k ? `${k} of ${a.length} finished` : esc(d.t)}${until > 0 ? `, ${until} ${until === 1 ? 'day' : 'days'} to go` : ''}</p>${sunBtn()}</div></div>${pic}</header>
+<div class="page">${n ? `<section id="card"><div class="top"><p class="tm">${esc(when(n))}</p><button class="whole" data-whole="1">Whole day<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></button></div><button class="x" data-stop="${n.id}"><h2>${esc(n.n)}</h2>${tags(n)}<p>${esc(n.b)}</p></button>${passLine(n)}
 ${n.pf || (dist !== null && dist !== undefined) ? `<p class="s">${[n.pf ? 'Bathroom first.' : '', dist !== null && dist !== undefined ? `It's ${walk(dist)}.` : ''].join(' ')}</p>` : ''}
 <div class="row"><button class="go" data-do="${n.id}">Done</button><button class="line" data-sk="${n.id}">Skip</button></div>
 ${late1 ? `<button class="wide" data-catch="${late1.id}">Running late? Jump to ${esc(late1.n)}</button>` : ''}
 ${n.alt || bo ? `<div class="help ${n.alt && bo ? '' : 'one'}">${n.alt ? `<button data-alt="1">${ICON.b}Plan B</button>` : ''}${bo ? `<button data-bail="1">${ICON.out}Bail out</button>` : ''}</div>` : ''}${picks(n)}</section>`
-    : `<section id="card"><h2>That's the day</h2><p>${esc(d.n)}</p>${bo ? `<div class="help one"><button data-bail="1">${ICON.out}Bail out</button></div>` : ''}</section>`}
-<div class="find" role="group" aria-label="Find the nearest"><button data-find="wc">${ICON.wc}Bathroom</button><button data-find="food">${ICON.food}Food</button><button data-find="sit">${ICON.sit}Rest</button></div>
+    : `<section id="card"><div class="top"><h2>That's the day</h2><button class="whole" data-whole="1">Whole day<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></button></div><p>${esc(d.n)}</p>${bo ? `<div class="help one"><button data-bail="1">${ICON.out}Bail out</button></div>` : ''}</section>`}
+${finder}
 ${d.intro ? `<p class="note">${esc(d.intro)}</p>` : ''}
-${late.length ? `<h2 class="sech">Later on</h2><div class="list">${late.map(item).join('')}</div>` : ''}
-${past.length ? `<h2 class="sech">Finished</h2><div class="list">${past.map(item).join('')}</div>` : ''}
-${n ? `<p class="note">${esc(d.n)}</p>` : ''}</div>`;
+<h2 class="sech" id="whole">The whole day</h2></div>${trailMap(a, n)}
+<div class="page">${n ? `<p class="note">${esc(d.n)}</p>` : ''}</div>`;
+  drawTrail($('trail'));
+}
+// The day as one long painted path. Each stop is a landmark, with its words on a plain label.
+function trailMap(a, n) {
+  const owlAt = a.length > 4 ? (day * 5 + 1) % (a.length - 2) + 1 : a.length - 1;
+  return `<section id="trail" aria-label="Trail map of the day"><svg id="road" aria-hidden="true"></svg>${a.map((i, q) => {
+    const right = q % 2 === 1, m = T.M[i.id], l = landmark(i), b = booked(i).map(x => `${x[1]} at ${fmt(x[0])}`).join(', '), done = over(i), nx = i === n;
+    return `<div class="st ${right ? 'r' : 'l'}${done ? ' over' : ''}${nx ? ' nx' : ''}">${scenery(q, a.length, right, owlAt)}<button class="stop" data-stop="${i.id}"><span class="lm">${l ? `<img src="art/l-${l}.webp" alt="">` : art(i.ic, 'flat')}</span><span class="lab">${nx ? '<span class="nw">Next stop</span>' : ''}<span class="tm">${esc(i.tm)}</span><b>${esc(i.n)}</b>${m ? `<span class="ar1">${esc(m[0])}</span>` : ''}${m?.[1] ? `<span class="mn">Main: ${esc(m[1])}</span>` : ''}${tags(i)}${b ? `<span class="mn">${esc(b)}</span>` : ''}${done ? `<span class="fin">${has('done:' + i.id) ? TICK + 'Finished' : 'Skipped'}</span>` : ''}</span></button>${nx ? `<span class="flock" aria-hidden="true">${[3, 2, 1, 0].map(k => duck(k, 34)).join('')}</span>` : has('done:' + i.id) ? `<i class="chk">${TICK}</i>` : ''}</div>`;
+  }).join('')}<div class="finale" aria-hidden="true"><img src="art/t-fw1.webp" alt=""><img src="art/t-fw2.webp" alt=""><img src="art/t-fw3.webp" alt=""></div></section>`;
 }
 const ICON = {
   b: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7M12 14Q12 9 5 8M12 14q0-5 7-6M8 5L5 8l3 3M16 5l3 3-3 3"/></svg>',
@@ -113,19 +122,20 @@ const ICON = {
   food: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M4 3v5q0 3 3 3t3-3V3M17 21V3q-4 3-4 10h4"/></svg>',
   sit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16M4 13h16M6 13v7M18 13v7M6 9V5M18 9V5"/></svg>'
 };
-const item = i => { const t = booked(i).map(b => `${b[1]} at ${fmt(b[0])}`).join(', '); return `<button class="it${over(i) ? ' done' : ''}" data-stop="${i.id}">${art(i.ic)}<span><span class="tm">${esc(i.tm)}</span><b>${esc(i.n)}</b>${tags(i)}${t ? `<span class="s">${esc(t)}</span>` : ''}</span></button>`; };
+const finder = `<div class="find" role="group" aria-label="Find the nearest"><button data-find="wc">${ICON.wc}Bathroom</button><button data-find="food">${ICON.food}Food</button><button data-find="sit">${ICON.sit}Rest</button></div>`;
 const dateOf = d => new Date(Date.parse(T.start) + (d - 1) * 864e5).toISOString().slice(0, 10);
 
 function openStop(id) {
   const i = stopById(id), x = i.x || {}, m = T.M[id], p = spot(i), order = [...Object.keys(x).filter(k => k.startsWith('Team')), 'Look for', 'Secret', 'Eat', 'Ride', 'Bathroom', 'Sit', 'Tip'];
-  sheet(`<p class="a">${esc(i.tm)}${m ? ' · ' + esc(m[0]) : ''}</p><h2>${esc(i.n)}</h2>${tags(i)}<p>${esc(i.b)}</p>${passLine(i)}${m?.[1] ? `<p><b>Main thing:</b> ${esc(m[1])}</p>` : ''}
+  sheet(`<p class="tm">${esc(i.tm)}${m ? ' · ' + esc(m[0]) : ''}</p><h2>${esc(i.n)}</h2>${tags(i)}<p>${esc(i.b)}</p>${passLine(i)}${m?.[1] ? `<p><b>Main thing:</b> ${esc(m[1])}</p>` : ''}
 <div class="row">${over(i) ? `<button class="line" data-un="${id}">Put it back</button>` : `<button class="go" data-do="${id}">Done</button><button class="line" data-sk="${id}">Skip</button>`}</div>
 ${i.alt ? `<div class="box"><b>Plan B</b><br>${esc(i.alt)}</div>` : ''}${picks(i)}
 <dl>${order.filter(k => x[k]).map(k => `<dt>${esc(T.LB[k] || k)}</dt><dd>${esc(x[k])}</dd>`).join('')}</dl>
-<div class="row even">${p ? `<button data-show="${id}">Show on map</button>` : ''}<button data-snap="${id}">Add a photo</button></div>`, e => {
+${parkOf(i) ? `<h3>Nearby</h3>${finder}` : ''}<div class="row even">${p ? `<button data-show="${id}">Show on map</button>` : ''}<button data-snap="${id}">Add a photo</button></div>`, e => {
     const b = e.target.closest('button')?.dataset; if (!b) return;
     if (b.do || b.sk || b.un) { if (b.un) undo(id); else mark(id, b.do ? 'done' : 'skip'); shut(); }
     if (b.show) { park = parkOf(i); mapF = 'next'; shut(() => { mapView = { focus: p }; go('map'); }); }
+    if (b.find) { park = parkOf(i); mapF = b.find; shut(() => go('map')); }
     if (b.snap) shut(() => { go('memories'); addPhoto(id); });
   });
 }
@@ -194,7 +204,7 @@ function family() {
   view.innerHTML = `<div class="pad"><h1>Family</h1><p class="s">${{ on: 'Up to date.', connecting: 'Connecting.', offline: 'No signal. Changes will send when you\'re back.', off: 'Sharing isn\'t switched on yet, so this is only on your phone.', error: 'Can\'t reach the family right now. Trying again.' }[sync.state]}</p>
 <div class="meet">${meet ? `<p><b>Meet here${meet.tm ? ` at ${fmt(meet.tm)}` : ''}</b></p><h2 style="margin:4px 0">${esc(meet.n)}</h2><p>${esc(S.sh.meet.by)} set this ${ago(S.sh.meet.at)}${far(meet.p) !== null ? `. ${walk(far(meet.p))} for you` : ''}</p>` : '<h2>No meeting spot</h2><p>Pick one when you split up, for when texts don\'t send.</p>'}</div>
 <div class="row even"><button class="go" data-meet="1">${meet ? 'Change it' : 'Set a spot'}</button>${meet ? '<button data-unmeet="1">Clear it</button>' : ''}${meet?.p ? '<button data-meetmap="1">Show on map</button>' : ''}</div>
-<h3 style="margin-top:26px">Tell everyone</h3><div class="chips">${['All good', 'On my way', 'Need a break', 'Running late', 'Heading out'].map(x => `<button data-st="${x}" class="${get('m:' + S.me.dev)?.st === x ? 'on' : ''}">${x}</button>`).join('')}</div>
+<h3 style="margin-top:26px">Tell everyone</h3><div class="chips wrap">${['All good', 'On my way', 'Need a break', 'Running late', 'Heading out'].map(x => `<button data-st="${x}" class="${get('m:' + S.me.dev)?.st === x ? 'on' : ''}">${x}</button>`).join('')}</div>
 <div class="who">${people.map(([, e]) => `<div>${duck(Math.max(0, T.people.indexOf(e.v.name)), 48)}<b>${esc(e.v.name)}${e.v.name === S.me.name ? ' (you)' : ''}</b>${esc(e.v.st || 'Joined')}<br><span class="s">${ago(e.at)}</span></div>`).join('')}</div>
 ${log.length ? `<h3 style="margin-top:26px">Lately</h3>${log.map(x => `<div class="it two"><span><b>${esc(x[1].by)}</b>${esc(line(x))}</span><span class="s n">${ago(x[1].at)}</span></div>`).join('')}` : ''}
 <p style="margin-top:22px"><button data-rename="1">Not ${esc(S.me.name)}?</button></p></div>`;
@@ -243,8 +253,8 @@ const ticked = l => l.filter(x => S.me.pack[x[0]]).length;
 const preList = () => T.pre.map((t, i) => ['pre' + i, t]);
 function guide() {
   const pk = packList().flatMap(k => k[1]), pr = preList(), auto = T.B.filter(b => !b[5]);
-  const tile = (k, n, ic, sub) => `<button data-open="${k}">${art(ic)}<b>${n}</b><span class="s">${sub}</span></button>`;
-  const home = `<div class="tiles">${tile('pack', 'Packing list', 'shops', `${ticked(pk)} of ${pk.length} packed`)}${tile('passes', 'Passes', 'rocket', `${auto.filter(b => get('time:' + b[1])).length} of ${auto.length} booked`)}${tile('pass', 'World Showcase', 'tower', `${Object.values(S.me.pass).filter(Boolean).length} of ${T.C.length} stamped`)}${tile('pre', 'Before you go', 'plane', `${ticked(pr)} of ${pr.length} done`)}</div><button class="mem" data-open="memories">${art('village')}<span><b>Memories</b><span class="s">${pics.length ? `${pics.length} ${pics.length === 1 ? 'photo' : 'photos'}` : 'Your photos, day by day'}</span></span></button><h2 class="sech">Good to know</h2><div class="list">${T.SX.map(g => `<details><summary>${esc(g[0])}</summary>${g[1].map(tip).join('')}</details>`).join('')}</div>`;
+  const tile = (k, n, ic, sub) => `<button data-open="${k}"><img src="art/g-${ic}.webp" alt=""><b>${n}</b><span class="s">${sub}</span></button>`;
+  const home = `<div class="tiles">${tile('pack', 'Packing list', 'pack', `${ticked(pk)} of ${pk.length} packed`)}${tile('passes', 'Passes', 'passes', `${auto.filter(b => get('time:' + b[1])).length} of ${auto.length} booked`)}${tile('pass', 'World Showcase', 'world', `${Object.values(S.me.pass).filter(Boolean).length} of ${T.C.length} stamped`)}${tile('pre', 'Before you go', 'plane', `${ticked(pr)} of ${pr.length} done`)}</div><button class="mem" data-open="memories"><img src="art/g-mem.webp" alt=""><span><b>Memories</b><span class="s">${pics.length ? `${pics.length} ${pics.length === 1 ? 'photo' : 'photos'}` : 'Your photos, day by day'}</span></span></button><h2 class="sech">Good to know</h2><div class="list">${T.SX.map(g => `<details><summary>${esc(g[0])}</summary>${g[1].map(tip).join('')}</details>`).join('')}</div>`;
   const find = () => {
     const q = ask.trim().toLowerCase(); if (q.length < 2) return home;
     const hit = a => a.join(' ').toLowerCase().includes(q);
@@ -283,20 +293,26 @@ function map() {
 const nextFor = k => { const d = T.D.findIndex((x, i) => i + 1 === day && x.i.some(s => parkOf(s) === k)) + 1; const i = d && stops(d).find(s => !over(s) && parkOf(s) === k && spot(s)); return i ? { id: i.id, n: i.n, p: spot(i), tm: i.tm } : null; };
 
 // ---- shell ----
-const TABS = { today: ['Today', '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', today], map: ['Map', '<path d="M12 21s7-6.5 7-11.5a7 7 0 10-14 0C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', map], rides: ['Rides', '<path d="M3 20V9q4-7 8 0t10 1v10M7 20V7M12 20V11M17 20v-8"/>', rides], family: ['Family', '<circle cx="8" cy="8" r="3.500"/><circle cx="17" cy="9" r="2.500"/><path d="M2 20q0-6 6-6t6 6M15 14q6-1 7 5"/>', family], guide: ['Guide', '<path d="M12 6Q8 3 3 4v14q5-1 9 2 4-3 9-2V4q-5-1-9 2zM12 6v14"/>', guide] };
+const TABS = { today: ['Today', 'today', today], map: ['Map', 'map', map], rides: ['Rides', 'rides', rides], family: ['Family', 'family', family], guide: ['Guide', 'guide', guide] };
 const SUB = { passes, memories }; // pages inside Guide
 function go(t) { if (t === tab) { view.scrollTo({ top: 0, behavior: 'smooth' }); return; } if (SUB[t]) history.pushState({ sub: 1 }, ''); tab = t; render(); view.scrollTop = 0; }
 function render() {
+  document.body.classList.toggle('sunny', !!S.me.sun);
   if (!T || sheetEl.open) return;
   const a = document.activeElement; if (a && view.contains(a) && /INPUT|TEXTAREA/.test(a.tagName)) return; // never wipe what someone's typing
   const y = view.scrollTop; (SUB[tab] || TABS[tab][2])(); view.scrollTop = y;
   document.querySelectorAll('#tabs button').forEach(b => { const o = b.dataset.tab === (SUB[tab] ? 'guide' : tab); b.classList.toggle('on', o); if (o) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
 }
+addEventListener('resize', () => { if (tab === 'today' && $('trail')) drawTrail($('trail')); });
+document.fonts?.ready.then(() => { if ($('trail')) drawTrail($('trail')); });
 let q = 0; const soon = () => { if (!q) q = requestAnimationFrame(() => { q = 0; render(); }); };
 
 view.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.day) { day = +d.day; const p = parkOf(nextStop(day) || stops(day)[0]) || parkOf(stops(day).find(parkOf) || {}); if (p) park = p; render(); }
+  if (d.sun) { setMe('sun', !S.me.sun); }
+  else if (d.whole) $('whole').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  else if (d.owl) { buzz(); toast('You found today\'s owl!'); }
+  else if (d.day) { day = +d.day; const p = parkOf(nextStop(day) || stops(day)[0]) || parkOf(stops(day).find(parkOf) || {}); if (p) park = p; render(); }
   else if (d.stop) openStop(d.stop);
   else if (d.do) mark(d.do, 'done'); else if (d.sk) mark(d.sk, 'skip');
   else if (d.catch) catchUp(d.catch);
@@ -325,7 +341,7 @@ async function begin({ trip, room }) {
   const n = now(); liveDay = n.day >= 1 && n.day <= T.D.length ? n.day : 0; day = liveDay || 2;
   if (n.day <= 1) day = liveDay || 1;
   park = parkOf(stops(day).find(parkOf) || {}) || 'ep';
-  $('tabs').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${v[1]}</svg>${v[0]}</button>`).join('');
+  $('tabs').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}"><img src="art/i-${v[1]}.webp" alt=""><span>${v[0]}</span></button>`).join('');
   $('tabs').hidden = false; view.classList.remove('full');
   pics = await photos.all().catch(() => []);
   render(); onChange(soon); onGeo(soon);
@@ -336,9 +352,9 @@ async function begin({ trip, room }) {
 }
 function lock(msg = '') {
   const alone = navigator.standalone || matchMedia('(display-mode:standalone)').matches, ios = /iPhone|iPad/.test(navigator.userAgent);
-  const pic = scene({ day: 1, night: matchMedia('(prefers-color-scheme:dark)').matches });
+  const night = matchMedia('(prefers-color-scheme:dark)').matches, pic = scene({ day: 1, park: 'ep', night });
   view.className = 'full';
-  view.innerHTML = `<form class="lock"><div class="lp" style="background:linear-gradient(${pic.sky[0]},${pic.sky[1]} 80%)">${pic.svg}</div><h1>Trail Days</h1>${alone ? '' : `<div class="hint"><b>Install it first</b><br>${ios ? 'In Safari, tap Share, then Add to Home Screen. Open it from there and enter the code.' : 'In Chrome, open the menu and tap Install app or Add to Home screen. <button type="button" id="inst" hidden>Install</button>'}</div>`}<p>Enter your family code. You only do this once.</p><input id="code" aria-label="Family code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"><button class="go">Open</button><p role="alert" id="msg">${msg}</p></form>`;
+  view.innerHTML = `<form class="lock"><div class="lp" style="background:${BAND[night ? 'night' : 'day']}">${pic}</div><h1>Trail Days</h1>${alone ? '' : `<div class="hint"><b>Install it first</b><br>${ios ? 'In Safari, tap Share, then Add to Home Screen. Open it from there and enter the code.' : 'In Chrome, open the menu and tap Install app or Add to Home screen. <button type="button" id="inst" hidden>Install</button>'}</div>`}<p>Enter your family code. You only do this once.</p><input id="code" aria-label="Family code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"><button class="go">Open</button><p role="alert" id="msg">${msg}</p></form>`;
   view.querySelector('form').onsubmit = async e => {
     e.preventDefault(); $('msg').textContent = 'Checking';
     try { const r = await unlock($('code').value); navigator.storage?.persist?.().catch(() => {}); await begin(r); }
