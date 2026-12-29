@@ -75,10 +75,10 @@ ${list.slice(0, 40).map((p, i) => `<button class="it" data-i="${i}"><span class=
 // Bathrooms and food that sit close together share one numbered pin; tap it to zoom in.
 function group(mode) {
   const near = [0, 17, 26, 36, 48, 62][mode], small = mode ? 13 : 18, big = [26, 20, 17][mode] || 17, out = [];
-  if (mode === 6) { // busiest view: one numbered pin per land, right on that land
+  if (mode >= 6) { // busiest view: one numbered pin per land, right on that land
     for (const p of spots) {
       const l = !p.next && lands.reduce((a, b) => metres(a.p, p.p) <= metres(b.p, p.p) ? a : b), g = l && out.find(q => q.land === l.n);
-      if (g) g.all.push(p); else out.push({ c: map.latLngToContainerPoint(l ? l.p : p.p), at: l && l.p, land: l && l.n, next: p.next, all: [p], size: p.next ? 22 : 23 });
+      if (g) g.all.push(p); else out.push({ c: map.latLngToContainerPoint(l ? l.p : p.p), at: l && l.p, land: l && l.n, next: p.next, all: [p], size: mode === 7 ? 18 : p.next ? 22 : 23 });
     }
     return out;
   }
@@ -109,13 +109,13 @@ function arrange() {
   // Two labels clash if they touch, or if they would swap the order their lands really have.
   const clash = (p, q) => { if (hit(p.r, q.r)) return true; const x = p.a.x - q.a.x, y = p.a.y - q.a.y; return Math.abs(x) > Math.abs(y) ? x * (p.X - q.X) <= 0 : y * (p.Y - q.Y) <= 0; };
   let best = null;
-  for (const mode of [0, 1, 2, 3, 4, 5, 6]) {
+  for (const mode of [0, 1, 2, 3, 4, 5, 6, 7]) {
     const groups = group(mode), pins = groups.map(g => { const r = g.size / 2 + 2; return [g.c.x - r, g.c.y - r, g.c.x + r, g.c.y + r]; });
     if (geo.pos) { const c = map.latLngToContainerPoint(geo.pos); pins.push([c.x - 13, c.y - 13, c.x + 13, c.y + 13]); }
     if (opt.meet?.p) { const c = map.latLngToContainerPoint(opt.meet.p); pins.push([c.x - 46, c.y - 46, c.x + 46, c.y + 16]); }
     const blocked = [...fixed, ...pins], tries = seen.map(l => {
       const w = l.w / 2, h = l.h / 2, c = [];
-      for (const gap of [-1, ...REACH, ...(mode === 6 ? [18] : [])]) for (let k = 0; k < (gap < 0 ? 1 : 36); k++) {
+      for (const gap of [-1, ...REACH, ...(mode >= 6 ? [18, 21] : [])]) for (let k = 0; k < (gap < 0 ? 1 : 36); k++) {
         const x = Math.cos(k * Math.PI / 18), y = Math.sin(k * Math.PI / 18), t = gap < 0 ? 0 : Math.min(w / (Math.abs(x) || 1e-6), h / (Math.abs(y) || 1e-6)) + gap;
         const X = l.a.x + x * t, Y = l.a.y + y * t, r = [X - w, Y - h, X + w, Y + h];
         if (r[0] < 2 || r[2] > size.x - 2 || blocked.some(b => hit(r, b))) continue;
