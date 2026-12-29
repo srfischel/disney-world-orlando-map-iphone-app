@@ -115,7 +115,7 @@ function arrange() {
     if (opt.meet?.p) { const c = map.latLngToContainerPoint(opt.meet.p); pins.push([c.x - 46, c.y - 46, c.x + 46, c.y + 16]); }
     const blocked = [...fixed, ...pins], tries = seen.map(l => {
       const w = l.w / 2, h = l.h / 2, c = [];
-      for (const gap of [-1, ...REACH]) for (let k = 0; k < (gap < 0 ? 1 : 36); k++) {
+      for (const gap of [-1, ...REACH, ...(mode === 6 ? [18] : [])]) for (let k = 0; k < (gap < 0 ? 1 : 36); k++) {
         const x = Math.cos(k * Math.PI / 18), y = Math.sin(k * Math.PI / 18), t = gap < 0 ? 0 : Math.min(w / (Math.abs(x) || 1e-6), h / (Math.abs(y) || 1e-6)) + gap;
         const X = l.a.x + x * t, Y = l.a.y + y * t, r = [X - w, Y - h, X + w, Y + h];
         if (r[0] < 2 || r[2] > size.x - 2 || blocked.some(b => hit(r, b))) continue;
