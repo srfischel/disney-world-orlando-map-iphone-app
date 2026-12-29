@@ -5,7 +5,7 @@ try { Object.assign(L, JSON.parse(localStorage.getItem(K) || '{}'), { err: {} })
 const save = () => { try { localStorage.setItem(K, JSON.stringify({ wx: L.wx, wait: L.wait })); } catch { /* full */ } };
 const grab = async u => { const r = await fetch(u, { signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
 const busy = {};
-async function once(k, f) { if (busy[k]) return false; busy[k] = 1; try { await f(); L.err[k] = 0; save(); return true; } catch { L.err[k] = 1; return true; } finally { busy[k] = 0; } }
+async function once(k, f) { if (busy[k] || Date.now() - (L.err[k] || 0) < 45000) return false; busy[k] = 1; try { await f(); L.err[k] = 0; save(); return true; } catch { L.err[k] = Date.now(); return true; } finally { busy[k] = 0; } }
 
 export const weather = () => (!L.wx || Date.now() - L.wx.at > 18e5) ? once('wx', async () => {
   const j = await grab('https://api.open-meteo.com/v1/forecast?latitude=28.42&longitude=-81.52&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=16');
@@ -32,6 +32,5 @@ export function waitFor(park, name) {
   const w = L.wait[park]; if (!w) return null;
   // Our short name must have every word inside the official one; the shortest official name wins.
   const n = norm(name).split(' '), k = Object.keys(w.r).filter(x => { const o = norm(x).split(' '); return n.every(t => o.includes(t)); }).sort((x, y) => x.length - y.length)[0];
-  // Waits older than 20 minutes aren't shown as current.
   return k ? { st: w.r[k][0], min: w.r[k][1], at: w.at, old: Date.now() - w.at > 12e5 } : null;
 }

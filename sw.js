@@ -1,5 +1,5 @@
 // Saves the whole app on the phone. Everything opens from the saved copy; a new version replaces it as one piece.
-const CACHE = 'trail-32bed0d746';
+const CACHE = 'trail-d547a5c7de';
 const FILES = [
  "./",
  "app.css",
@@ -11,8 +11,8 @@ const FILES = [
  "data/map-us.json",
  "data/parks.json",
  "data/trip.enc.json",
- "fonts/figtree.woff2",
- "fonts/yeseva.woff2",
+ "fonts/caprasimo.woff2",
+ "fonts/nunito.woff2",
  "icons/icon-180.png",
  "icons/icon-192.png",
  "icons/icon-512.png",
@@ -23,6 +23,7 @@ const FILES = [
  "js/live.js",
  "js/map.js",
  "js/photos.js",
+ "js/scene.js",
  "js/sync.js",
  "manifest.webmanifest",
  "vendor/firebase.js",

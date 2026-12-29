@@ -77,7 +77,7 @@ export function now() {
 export const toMin = t => { const m = /^(\d+):(\d+) ([AP])M$/.exec(t || ''); return m ? (m[1] % 12 + (m[3] === 'P' ? 12 : 0)) * 60 + +m[2] : null; };
 export const fmt = t => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 export const span = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`;
-export const ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} hr ago` : `${Math.floor(m / 1440)} days ago`; };
+export const ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} hr ago` : m < 2880 ? '1 day ago' : `${Math.floor(m / 1440)} days ago`; };
 
 // ---- location: only while the app is open, never sent anywhere from here ----
 export const geo = { pos: null, err: '', on: false };

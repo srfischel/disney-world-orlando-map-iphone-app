@@ -1,11 +1,11 @@
 // Offline park maps drawn from OpenStreetMap shapes that ship with the app.
 import { $, esc, geo, locate, metres, walk } from './core.js';
 
-export const KIND = { next: ['Next stop', '#d0371f'], wc: ['Bathrooms', '#0b6b78'], food: ['Food', '#b35a00'], sit: ['Rest', '#5a3a78'], ride: ['Rides', '#b0246b'] };
+export const KIND = { next: ['Next stop', '#c2415c'], wc: ['Bathrooms', '#2a6f97'], food: ['Food', '#b0620a'], sit: ['Rest', '#56772b'], ride: ['Rides', '#84489a'] };
 const dark = () => matchMedia('(prefers-color-scheme:dark)').matches;
 const PAINT = {
-  area: ['#e9f3d8', '#24382f'], green: ['#b9dea0', '#2c4a3a'], water: ['#93d3e6', '#1d4f63'], plaza: ['#fbeed2', '#4a4152'],
-  building: ['#d9cbe2', '#54486a'], path: ['#fbeed2', '#6a5d74']
+  area: ['#e6f0d6', '#1c3a35'], green: ['#bfdca6', '#28504a'], water: ['#a5d6e2', '#1f5064'], plaza: ['#fcf4de', '#3d5450'],
+  building: ['#f3dcd0', '#4b5f6b'], path: ['#fcf4de', '#5a6f69']
 };
 const cache = {};
 const load = k => cache[k] ||= fetch(`data/map-${k}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete cache[k]; throw e; });
@@ -42,7 +42,7 @@ export async function mountMap(view, o) {
     const d = +dark(), canvas = L.canvas({ padding: .4 });
     for (const [k, pts] of m.shapes) {
       const c = PAINT[k][d];
-      (k === 'path' ? L.polyline(pts, { renderer: canvas, color: c, weight: 4, interactive: false }) : L.polygon(pts, { renderer: canvas, fillColor: c, fillOpacity: 1, stroke: k === 'building', color: d ? '#7b6d92' : '#b7a5c4', weight: 1, interactive: false })).addTo(map);
+      (k === 'path' ? L.polyline(pts, { renderer: canvas, color: c, weight: 4, interactive: false }) : L.polygon(pts, { renderer: canvas, fillColor: c, fillOpacity: 1, stroke: k === 'building', color: d ? '#6d8491' : '#d9b3a2', weight: 1, interactive: false })).addTo(map);
     }
     for (const [n, p] of m.lands) L.tooltip({ permanent: true, direction: 'center', className: 'land', interactive: false }).setLatLng(p).setContent(esc(n)).addTo(map);
     layer = L.layerGroup().addTo(map);
