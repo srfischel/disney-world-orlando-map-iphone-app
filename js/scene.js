@@ -10,12 +10,12 @@ const onPath = t => { const i = Math.max(0, Math.min(120, t * 120)), a = PATH[Ma
 const pc = (x, y) => `left:${(x / 3.9).toFixed(2)}%;top:${(y / 2.3).toFixed(2)}%`;
 // park: which painting; marks: 'done' | 'skip' | '' per stop; at: which stop the ducks are at
 export function scene({ night = false, park = 'hotel', marks = [], at = 0 }) {
-  const n = marks.length, pos = i => onPath(.235 + .735 * (n > 1 ? i / (n - 1) : .5));
+  const n = marks.length, from = n > 11 ? .1 : .235, pos = i => onPath(from + (.97 - from) * (n > 1 ? i / (n - 1) : .5)); // long days use more of the path
   // The family stands two by two right beside the next stop, in the closest open spot that covers no marker.
   const all = marks.map((m, i) => { const [x, y] = pos(i), r = i === at && !m ? 12 : m === 'done' ? 9.5 : 7; return [x - r, y - r, x + r, y + r]; }), [mx, my] = n ? pos(at) : [195, 200];
   let spotAt = null;
   const off = (b, q) => Math.hypot(Math.max(b[0] - q[2], q[0] - b[2], 0), Math.max(b[1] - q[3], q[1] - b[3], 0));
-  for (const S of [23, 20, 18, 16]) {
+  for (const S of [23, 20, 18, 16, 14.5]) {
     const w = S * 1.86, h = S * 1.36; let best = 1e9;
     for (let x = mx - 70; x <= mx + 70; x += 2) for (let y = my - 50; y <= my + 40; y += 2) {
       const b = [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; if (b[0] < 3 || b[2] > 387 || b[3] > 224 || b[1] < 118) continue;
@@ -38,7 +38,7 @@ const LAND = [[/american adventure/i, 'hall'], [/bags/i, 'bags'], [/breakfast/i,
 const KINDS = { bench: 'quiet', hotel: 'inn', laptop: 'desk', plane: 'fly', plate: 'supper', pool: 'pool', stage: 'stage' };
 const AFTER_DARK = ['alley', 'boulevard', 'canyon', 'carousel', 'cart', 'castle', 'mill', 'mug', 'paris', 'quiet', 'snow', 'train'];
 export const landmark = (i, q = 0, late = false) => {
-  const n = (LAND.filter(([r]) => r.test(i.n)).sort((a, b) => (a[1] === 'front') - (b[1] === 'front'))[0] || [])[1] || KINDS[i.ic];
+  const n = i.lm || (LAND.filter(([r]) => r.test(i.n)).sort((a, b) => (a[1] === 'front') - (b[1] === 'front'))[0] || [])[1] || KINDS[i.ic];
   return n === 'fly' && q % 2 ? 'fly2' : late && AFTER_DARK.includes(n) ? n + 'n' : n;
 };
 const spr = (n, w, css) => `<img class="dc" src="art/t-${n}.webp" alt="" style="width:${w}px;${css}">`;
