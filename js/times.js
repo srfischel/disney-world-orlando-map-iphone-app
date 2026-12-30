@@ -22,7 +22,7 @@ export function undo(id) {
   const c = last(id); if (!c?.v.was || c.v.un) return false;
   const w = pick(c.v.was); put('ride:' + id, { ...w, was: ride(id), un: true, ...(same(w, plan(id)) ? { base: true } : {}) }); return true;
 }
-// "12:10 to 1:10 PM"
+// "3:00 to 4:00 PM"
 export const span2 = r => { if (!r.s) return ''; if (!r.e) return fmt(r.s); const a = fmt(r.s), b = fmt(r.e); return `${a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a} to ${b}`; };
 export const say = r => r.st === 'booked' ? `${LABEL.booked}${r.s ? ', ' + span2(r) : ''}` : LABEL[r.st];
 const mins = t => { const [h, m] = t.split(':'); return +h * 60 + +m; };
