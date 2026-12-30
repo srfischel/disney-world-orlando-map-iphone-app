@@ -28,9 +28,10 @@ export const say = r => r.st === 'booked' ? `${LABEL.booked}${r.s ? ', ' + span2
 const mins = t => { const [h, m] = t.split(':'); return +h * 60 + +m; };
 export const hour = t => { const m = Math.min(mins(t) + 60, 1439); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 // What a new time would run into that day. Times that only touch are fine.
-export function clashes(id, s, e) {
+// `next` holds other new times about to be saved with it.
+export function clashes(id, s, e, next = {}) {
   const day = T.B.find(b => b[1] === id)[4], hit = (a, b) => mins(s) < mins(b) && mins(a) < mins(e);
-  return [...T.B.filter(b => b[4] === day && b[1] !== id).map(b => ({ n: b[2], r: ride(b[1]) })).filter(x => x.r.st === 'booked' && x.r.s),
+  return [...T.B.filter(b => b[4] === day && b[1] !== id).map(b => ({ n: b[2], r: next[b[1]] || ride(b[1]) })).filter(x => x.r.st === 'booked' && x.r.s),
     ...(T.hold || []).filter(h => h.day === day).map(h => ({ n: h.n, r: h }))].filter(x => hit(x.r.s, x.r.e || hour(x.r.s)));
 }
 // Sentences in the plan hold a slot where a ride's time goes, so an edit shows up there too.
