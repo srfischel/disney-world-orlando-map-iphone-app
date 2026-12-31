@@ -8,6 +8,7 @@ import * as R from './times.js';
 import { readTimes } from './readtimes.js';
 import * as BN from './booknext.js';
 import * as A from './adjust.js';
+import * as F from './food.js';
 
 let T, T0 = '', PK = {}, tab = 'today', day = 1, liveDay = 0, park = 'ep', mapF = 'next', pics = [], urls = {}, mapView = null;
 const view = $('view'), sheetEl = $('sheet');
@@ -174,13 +175,27 @@ function near(k, i) {
 function help(k, id) {
   const i = id ? stopById(id) : nowStop(), dn = dayOf(i.id), back1 = id ? `<button class="back" data-b="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>${esc(i.n)}</button>` : '';
   if (k === 'help') return helpMenu(i, dn, back1, id);
-  const l = near(k, i).slice(0, 3), mk = parkOf(i), F = { Bathroom: ['Best bathroom', 'wc', 'bathrooms'], Eat: ['Food', 'food', 'food'], Sit: ['Where to rest', 'sit', 'places to rest'] }[k];
-  const own = l[0]?.s === i, none = { Bathroom: 'Nothing saved for today. Any hotel or airport bathroom will do.', Eat: 'Nothing saved for today.', Sit: 'Sit right where you are. Nothing today can\'t wait.' }[k];
-  sheet(`${back1}<h2>${F[0]}</h2><p class="s">For ${esc(i.n)}</p>${l.length ? `<div class="box best">${own ? '' : `<b>Closest, at ${esc(l[0].s.n)}</b>`}<p>${esc(l[0].t)}</p></div>` : `<p>${none}</p>`}
-${mk ? `<div class="row"><button class="go" data-map="${F[1]}">See all ${F[2]} on the map</button></div>` : ''}${l.length > 1 ? `<h3>Also today</h3><dl>${l.slice(1).map(x => `<dt>${esc(x.s.n)}</dt><dd>${esc(x.t)}</dd>`).join('')}</dl>` : ''}`, e => {
+  if (k === 'Eat' && T.food) return food(dn, i, back1, id);
+  const l = near(k, i).slice(0, 3), mk = parkOf(i), W = { Bathroom: ['Best bathroom', 'wc', 'bathrooms'], Sit: ['Where to rest', 'sit', 'places to rest'] }[k];
+  const own = l[0]?.s === i, none = { Bathroom: 'Nothing saved for today. Any hotel or airport bathroom will do.', Sit: 'Sit right where you are. Nothing today can\'t wait.' }[k];
+  sheet(`${back1}<h2>${W[0]}</h2><p class="s">For ${esc(i.n)}</p>${l.length ? `<div class="box best">${own ? '' : `<b>Closest, at ${esc(l[0].s.n)}</b>`}<p>${esc(l[0].t)}</p></div>` : `<p>${none}</p>`}
+${mk ? `<div class="row"><button class="go" data-map="${W[1]}">See all ${W[2]} on the map</button></div>` : ''}${l.length > 1 ? `<h3>Also today</h3><dl>${l.slice(1).map(x => `<dt>${esc(x.s.n)}</dt><dd>${esc(x.t)}</dd>`).join('')}</dl>` : ''}`, e => {
     const b = e.target.closest('button')?.dataset; if (!b) return;
     if (b.b) openStop(id);
     if (b.map) { park = mk; mapF = b.map; shut(() => go('map')); }
+  });
+}
+// Food: this stop first, then the day's best, then every area. Opened from the Guide it has a day picker instead.
+function food(d, i, back1 = '', id = null) {
+  let kind = ''; const l = i ? near('Eat', i)[0] : null, mk = i && parkOf(i), at = i ? F.areaAt(d, stops(d), i.id) : null;
+  const chips = () => `<div class="fk" role="group" aria-label="Show">${['', ...F.KINDS].map(k => `<button data-k="${k}" class="${k === kind ? 'on' : ''}" aria-pressed="${k === kind}">${k || 'All'}</button>`).join('')}</div>`;
+  const dayRow = () => i ? '' : `<div class="fd" role="group" aria-label="Day">${T.D.map((q, n) => `<button data-fd="${n + 1}" class="${n + 1 === d ? 'on' : ''}" aria-pressed="${n + 1 === d}" aria-label="${q.w}">${q.w.slice(0, 3)}</button>`).join('')}</div>`;
+  const inside = () => `${T.foodNote?.[d] ? `<p class="s fnote">${esc(T.foodNote[d])}</p>` : ''}${chips()}<div id="fl">${F.list(d, kind, at)}</div>`;
+  sheet(`${back1}<h2>Food</h2>${i ? `<div class="box best"><b>${l?.s === i ? `At ${esc(i.n)}` : l ? `Closest, at ${esc(l.s.n)}` : 'Right now'}</b><p>${esc(l ? l.t : 'Nothing saved for this stop.')}</p></div>` : ''}<div id="fb">${dayRow()}${inside()}</div>${mk ? `<div class="row"><button class="line" data-map="1">See all food on the map</button></div>` : ''}`, e => {
+    const b = e.target.closest('button')?.dataset; if (!b) return;
+    if (b.b) openStop(id);
+    if (b.k !== undefined || b.fd) { if (b.fd) d = +b.fd; else kind = b.k; $('fb').innerHTML = dayRow() + inside(); $('fb').querySelector(b.fd ? `[data-fd="${d}"]` : `[data-k="${kind}"]`).focus({ preventScroll: true }); }
+    if (b.map) { park = mk; mapF = 'food'; shut(() => go('map')); }
   });
 }
 const backTo = id => id ? openStop(id) : help('help');
@@ -472,13 +487,13 @@ const preList = () => T.pre.map((t, i) => ['pre' + i, t]);
 function guide() {
   const pk = packList().flatMap(k => k[1]), pr = preList(), auto = T.B.filter(b => !b[5] || R.ride(b[1]).st === 'booked');
   const tile = (k, n, ic, sub) => `<button data-open="${k}"><img src="art/g-${ic}.webp" alt=""><b>${n}</b><span class="s">${sub}</span></button>`;
-  const home = `<div class="tiles">${tile('pack', 'Packing list', 'pack', `${ticked(pk)} of ${pk.length} packed`)}${tile('passes', 'Passes', 'passes', `${auto.filter(b => R.ride(b[1]).st === 'booked').length} of ${auto.length} booked`)}${tile('pass', 'World Showcase', 'world', `${Object.values(S.me.pass).filter(Boolean).length} of ${T.C.length} stamped`)}${tile('pre', 'Before you go', 'plane', `${ticked(pr)} of ${pr.length} done`)}</div><button class="mem" data-open="memories"><img src="art/g-mem.webp" alt=""><span><b>Memories</b><span class="s">${pics.length ? `${pics.length} ${pics.length === 1 ? 'photo' : 'photos'}` : 'Your photos, day by day'}</span></span></button><h2 class="sech">Good to know</h2><div class="list">${T.SX.map(g => `<details><summary>${esc(g[0])}</summary>${g[1].map(tip).join('')}</details>`).join('')}</div>`;
+  const home = `<div class="tiles">${tile('pack', 'Packing list', 'pack', `${ticked(pk)} of ${pk.length} packed`)}${tile('passes', 'Passes', 'passes', `${auto.filter(b => R.ride(b[1]).st === 'booked').length} of ${auto.length} booked`)}${tile('pass', 'World Showcase', 'world', `${Object.values(S.me.pass).filter(Boolean).length} of ${T.C.length} stamped`)}${tile('pre', 'Before you go', 'plane', `${ticked(pr)} of ${pr.length} done`)}</div><button class="mem fdg" data-open="food"><img src="art/l-supper.webp" alt=""><span><b>Food</b><span class="s">What to eat, every day</span></span></button><button class="mem" data-open="memories"><img src="art/g-mem.webp" alt=""><span><b>Memories</b><span class="s">${pics.length ? `${pics.length} ${pics.length === 1 ? 'photo' : 'photos'}` : 'Your photos, day by day'}</span></span></button><h2 class="sech">Good to know</h2><div class="list">${T.SX.map(g => `<details><summary>${esc(g[0])}</summary>${g[1].map(tip).join('')}</details>`).join('')}</div>`;
   const find = () => {
     const q = ask.trim().toLowerCase(); if (q.length < 2) return home;
     const hit = a => a.join(' ').toLowerCase().includes(q);
     const st = T.D.flatMap(d => d.i.flatMap(i => { const e = [['', i.b], ['Plan B: ', i.alt || ''], ...Object.entries(i.x || {}).map(([k, v]) => [(T.LB[k] || k) + ': ', v])], h = e.find(x => x[1].toLowerCase().includes(q)); return h || i.n.toLowerCase().includes(q) ? [[i, d, h ? h[0] + h[1] : i.b]] : []; })).slice(0, 14);
-    const tp = T.SX.flatMap(g => g[1].map(t => [...t, g[0]])).filter(hit).slice(0, 20), rd = T.R.filter(r => hit([r[3], r[4]]));
-    return `<div class="list res">${(st.map(([i, d, t]) => `<button class="it two" data-stop="${i.id}"><span><b>${esc(i.n)}</b>${esc(t)}</span><span class="n s">${esc(d.w.slice(0, 3))}</span></button>`).join('') + rd.map(r => tip([r[3], r[4]])).join('') + tp.map(tip).join('')) || '<p>Nothing for that. Try a shorter word.</p>'}</div>`;
+    const tp = T.SX.flatMap(g => g[1].map(t => [...t, g[0]])).filter(hit).slice(0, 20), rd = T.R.filter(r => hit([r[3], r[4]])), fd = F.find(q);
+    return `<div class="list res">${(st.map(([i, d, t]) => `<button class="it two" data-stop="${i.id}"><span><b>${esc(i.n)}</b>${esc(t)}</span><span class="n s">${esc(d.w.slice(0, 3))}</span></button>`).join('') + (fd.length ? `<h3 class="fh">Food (${fd.length})</h3>${fd.slice(0, 12).join('')}${fd.length > 12 ? `<details class="fa"><summary>${fd.length - 12} more</summary><div class="in">${fd.slice(12).join('')}</div></details>` : ''}` : '') + rd.map(r => tip([r[3], r[4]])).join('') + tp.map(tip).join('')) || '<p>Nothing for that. Try a shorter word.</p>'}</div>`;
   };
   view.innerHTML = `<div class="pad"><h1>Guide</h1><input type="search" id="q" placeholder="Search: blister, water, castle" aria-label="Search everything" value="${esc(ask)}"><div id="res">${find()}</div></div>`;
   $('q').oninput = () => { ask = $('q').value; $('res').innerHTML = find(); };
@@ -542,7 +557,7 @@ view.addEventListener('click', e => {
   else if (d.edit || d.keep) editRide(d.edit || d.keep); else if (d.up) history.back();
   else if (d.send) sendTimes(); else if (d.paste) pasteTimes(); else if (d.unpaste) undoPaste(+d.unpaste);
   else if (d.wx) openWeather(); else if (d.go) go(d.go);
-  else if (d.open) ({ pack: () => packing(), pre: before, pass: passport }[d.open] || (() => go(d.open)))();
+  else if (d.open) ({ pack: () => packing(), pre: before, pass: passport, food: () => food(day) }[d.open] || (() => go(d.open)))();
   else if (tab === 'rides' && d.park) { park = d.park; render(); }
   else if (d.ride) openRide(d.ride);
   else if (d.name) { S.me.name = d.name; status('All good'); }
@@ -560,9 +575,9 @@ $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dat
 
 let sig = '';
 // Put the current ride times into the plan's sentences, whenever one changes.
-function refill() { const n = T.B.map(b => R.say(R.ride(b[1]))).join() + A.sig(); if (n === sig) return; sig = n; T = JSON.parse(R.fillIn(T0)); R.useTrip(T); BN.useNext(T); A.apply(T); }
+function refill() { const n = T.B.map(b => R.say(R.ride(b[1]))).join() + A.sig(); if (n === sig) return; sig = n; T = JSON.parse(R.fillIn(T0)); R.useTrip(T); BN.useNext(T); F.useFood(T); A.apply(T); }
 async function begin({ trip, room }) {
-  T0 = JSON.stringify(trip); T = trip; R.useTrip(T); BN.useNext(T); refill(); setClock(T.tz, T.start);
+  T0 = JSON.stringify(trip); T = trip; R.useTrip(T); BN.useNext(T); F.useFood(T); refill(); setClock(T.tz, T.start);
   PK = await fetch('data/parks.json').then(r => r.json()).catch(() => ({}));
   const n = now(); liveDay = n.day >= 1 && n.day <= T.D.length ? n.day : 0; day = liveDay || 2;
   if (n.day <= 1) day = liveDay || 1;
