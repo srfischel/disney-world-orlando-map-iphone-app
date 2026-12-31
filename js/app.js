@@ -6,6 +6,8 @@ import * as photos from './photos.js';
 import { mountMap } from './map.js';
 import * as R from './times.js';
 import { readTimes } from './readtimes.js';
+import * as BN from './booknext.js';
+import * as A from './adjust.js';
 
 let T, T0 = '', PK = {}, tab = 'today', day = 1, liveDay = 0, park = 'ep', mapF = 'next', pics = [], urls = {}, mapView = null;
 const view = $('view'), sheetEl = $('sheet');
@@ -99,7 +101,7 @@ view.addEventListener('toggle', e => { const k = e.target.dataset?.f; if (k) fol
 // ---- Today ----
 const SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>';
 function today() {
-  const d = T.D[day - 1], a = stops(day), n = nextStop(day), t = now(), wx = LIVE.wx?.days[dateOf(day)], k = a.filter(over).length;
+  const d = T.D[day - 1], a = stops(day), n = nextStop(day), bn = BN.current(day), t = now(), wx = LIVE.wx?.days[dateOf(day)], k = a.filter(over).length;
   const until = 1 - t.day, late1 = behind();
   const nowWx = t.day === day && LIVE.wx && Date.now() - LIVE.wx.at < 72e5;
   const night = matchMedia('(prefers-color-scheme:dark)').matches || (t.day === day && (t.min >= 1080 || t.min < 360));
@@ -109,13 +111,26 @@ function today() {
 <div id="days" role="group" aria-label="Days">${T.D.map((q, i) => `<button data-day="${i + 1}" class="${i + 1 === day ? 'on' : ''}" aria-pressed="${i + 1 === day}" aria-label="${q.w}, ${T.NM[i]}"><small>${q.w.slice(0, 3)}</small>${+dateOf(i + 1).slice(-2)}</button>`).join('')}</div>
 <div class="hd"><h1>${esc(T.NM[day - 1])}</h1>${wx ? `<button class="wx" data-wx="1" aria-label="Weather">${nowWx ? `<b>${LIVE.wx.now[0]}°</b>` : `<b>${wx.hi}°</b>`}<span>${wx.rain >= 30 ? `${wx.rain}% rain` : sky(wx.code)}</span></button>` : '<i></i>'}
 <p>${k ? `${k} of ${a.length} finished` : esc(d.t)}${until > 0 ? `, ${until} ${until === 1 ? 'day' : 'days'} to go` : ''}</p></div></div>${pic}</header>
-<div class="page">${n ? `<section id="card"><button class="x" data-stop="${n.id}"><p class="tm">${esc(when(n))}</p><h2>${esc(n.n)}</h2>${booked(n).length ? passLine(n) : `<p id="ds">${esc(n.b)}</p>`}</button>
-<div class="row"><button class="go" data-do="${n.id}">Done</button><button class="line" data-stop="${n.id}">More</button></div>
+<div class="page">${bn && !bn.later ? bookCard(bn) : n ? `<section id="card"><button class="x" data-stop="${n.id}"><p class="tm">${esc(when(n))}</p><h2>${esc(n.n)}</h2>${booked(n).length ? passLine(n) : `<p id="ds">${esc(n.b)}</p>`}</button>
+<div class="row">${BN.door(n) ? `<button class="go in" data-in="${BN.door(n)}">We're in, book next</button>` : `<button class="go" data-do="${n.id}">Done</button>`}<button class="line" data-stop="${n.id}">More</button></div>
 ${late1 ? `<button class="wide" data-catch="${late1.id}">Running late? Skip to ${esc(late1.n)}</button>` : ''}</section>`
     : `<section id="card"><h2>That's the day</h2></section>`}
-${n ? keepLook(day) : ''}</div>${trailMap(a, n)}
+${bn?.later ? `<button class="wide" data-soon="${bn.from}">Still to book: ${esc(passName(bn.id))}</button>` : ''}${n && !(bn && !bn.later) ? fitLook(day) + keepLook(day) : ''}</div>${trailMap(a, n)}
 <div class="page">${tomorrow(d)}<section class="panel folds">${fold('day', 'About today', `${d.intro ? `<p>${esc(d.intro)}</p>` : ''}${dirs(day)}`)}</section></div>`;
   drawTrail($('trail')); fitCard();
+}
+// One ride to book, right after scanning in. Everyone's phone shows the same one.
+const passName = id => T.B.find(b => b[1] === id)[2];
+const bookCard = x => `<section id="card" class="bk"><p class="tm">Book this next</p><h2>${esc(passName(x.id))}</h2><p class="aim">Aim for <b>${esc(x.aim)}</b></p>
+<div class="row"><button class="go" data-got="${x.id}">Got it</button><button class="line" data-none="${x.id}" data-from="${x.from}">None left</button></div>
+<div class="row even two3"><button data-rode="${x.id}">Already rode it</button><button data-later="${x.from}">Later</button></div></section>`;
+// Each answer can be taken back, unless someone else has answered since.
+function answer(say, back) {
+  buzz(); const x = BN.current(day); toast(x && !x.later ? say : say === 'Saved for later' ? say : `${say}. Nothing else to book now`, 'Undo', () => { if (!back()) toast('Someone changed it since.'); });
+}
+function scanIn(id) {
+  const d = T.B.find(b => b[1] === id)[4], back = BN.scan(id, d); if (d !== day) day = d;
+  if (tab !== 'today') go('today'); view.scrollTop = 0; answer(`In: ${passName(id)}`, back);
 }
 // A pass worth checking for until the day it's for, or until someone adds its time.
 const keepLook = d => T.keep && d <= T.keep.day && now().day <= T.keep.day && R.ride(T.keep.id).st !== 'booked' ? `<button class="wide" data-keep="${T.keep.id}">${esc(T.keep.t)}</button>` : '';
@@ -125,7 +140,7 @@ const dirs = d => { const g = T.go?.[d] || [], to = q => /Android/.test(navigato
 // The picture gives up some sky on small phones, so every button on the card shows.
 function fitCard() {
   const pic = $('pic'); if (!pic) return;
-  pic.style.height = ''; const last = view.querySelector('#card .wide') || view.querySelector('#card .row'); if (!last || S.me.sun) return;
+  pic.style.height = ''; const last = [...view.querySelectorAll('#card .wide, #card .row')].at(-1); if (!last || S.me.sun) return;
   const full = pic.offsetWidth * 230 / 390, over = last.getBoundingClientRect().bottom + view.scrollTop + 10 - view.getBoundingClientRect().bottom;
   if (over > 0) pic.style.height = (full - over < 46 ? 0 : full - over) + 'px';
   pic.classList.toggle('cut', over > 4); pic.querySelector('.in').style.bottom = over > 0 ? -Math.min(over, full * .3) + 'px' : '';
@@ -210,7 +225,7 @@ function openStop(id) {
   const dl = ks => { const l = ks.filter(k => x[k] || fx[k]); return l.length ? `<dl>${l.map(k => x[k] ? `<dt>${esc(T.LB[k] || k)}</dt><dd>${esc(x[k])}</dd>` : `<dt>${esc(fx[k][0])}</dt><dd>${esc(fx[k][1])}</dd>`).join('')}</dl>` : ''; };
   const team = Object.keys(x).filter(k => k.startsWith('Team')), main = m?.[1] ? `<p><b>Main thing:</b> ${esc(m[1])}</p>` : '';
   sheet(`<p class="tm">${esc(i.tm)}</p><h2>${esc(i.n)}</h2><p>${esc(i.b)}</p>${passLine(i)}${i.pf ? '<p class="s">Bathroom first.</p>' : ''}
-<div class="row">${over(i) ? `<button class="line" data-un="${id}">Put it back</button>` : `<button class="go" data-do="${id}">Done</button><button class="line" data-sk="${id}">Skip</button>`}</div>
+${!over(i) && BN.door(i) ? `<button class="wide up" data-in="${BN.door(i)}">We're in, book next</button>` : ''}<div class="row">${over(i) ? `<button class="line" data-un="${id}">Put it back</button>` : `<button class="${BN.door(i) ? 'line' : 'go'}" data-do="${id}">Done</button><button class="line" data-sk="${id}">Skip</button>`}</div>
 <div class="folds">${fold('ride', x.Ride || team.length ? 'The plan here' : 'About this stop', `${m || i.m ? `<p class="s">${[m && esc(m[0]), dist !== null && dist !== undefined && walk(dist)].filter(Boolean).join(' · ')}</p>${tags(i)}` : ''}${main}${dl([...team, 'Ride'])}${ridesOf(i).filter(x => R.changed(x.id)).map(x => `<p class="s">${esc(x.n)} changed since this plan was made, so some advice here may not fit.</p>`).join('')}`)}
 ${i.alt ? fold('alt', 'Plan B', `<p>${esc(i.alt)}</p>`) : ''}
 ${fold('tips', 'Secrets and tips', dl(['Look for', 'Secret', 'Tip']))}
@@ -218,6 +233,7 @@ ${fold('care', 'Food, bathroom and rest', dl(['Eat', 'Bathroom', 'Sit']))}</div>
 <div class="row even">${p ? `<button data-show="${id}">Show on map</button>` : ''}<button data-snap="${id}">Add a photo</button></div>${helpBar(id)}`, e => {
     const b = e.target.closest('button')?.dataset; if (!b) return;
     if (b.do || b.sk || b.un) { if (b.un) undo(id); else mark(id, b.do ? 'done' : 'skip'); shut(); }
+    if (b.in) shut(() => scanIn(b.in));
     if (b.show) { park = parkOf(i); mapF = 'next'; shut(() => { mapView = { focus: p }; go('map'); }); }
     if (b.h) help(b.h, id);
     if (b.snap) shut(() => { go('memories'); addPhoto(id); });
@@ -269,7 +285,7 @@ function passes() {
   const paid = T.prices.filter(p => p[2]), sum = paid.reduce((a, p) => a + p[1] * p[2], 0), note = b => whoDid(b[1]);
   const order = l => [...l].sort((a, b) => R.ride(a[1]).s?.localeCompare(R.ride(b[1]).s || '') || 0), is = b => R.ride(b[1]).st === 'booked';
   view.innerHTML = `<div class="pad">${back}<h1>Passes</h1><button class="wide up" data-paste="1">Update times</button>${lastPaste()}${keepLook(T.keep?.day)}
-${[...new Set(T.B.map(b => b[4]))].map(d => { const l = T.B.filter(b => b[4] === d), no = l.filter(b => !is(b)); return `<h2 class="sech">${esc(T.D[d - 1].w)}</h2><div class="list">${order(l.filter(is)).map(b => rideRow(b, note(b))).join('')}${no.length ? fold('open' + d, `Not booked (${no.length})`, no.map(b => rideRow(b, note(b) || b[3])).join('')) : ''}</div>`; }).join('')}
+${[...new Set(T.B.map(b => b[4]))].map(d => { const l = T.B.filter(b => b[4] === d), no = l.filter(b => !is(b)); return `<h2 class="sech">${esc(T.D[d - 1].w)}</h2>${A.misfits(d).length ? `<button class="wide fitp" data-fit="${d}">Fit the new pass time into the day</button>` : ''}<div class="list">${order(l.filter(is)).map(b => rideRow(b, note(b))).join('')}${no.length ? fold('open' + d, `Not booked (${no.length})`, no.map(b => rideRow(b, note(b) || b[3])).join('')) : ''}</div>`; }).join('')}
 <section class="panel folds">${fold('share', 'Text our times to someone', `<div class="row"><button class="line" data-send="1">Send our times</button></div>`)}
 ${fold('price', 'What we paid', `${T.prices.map(p => `<div class="tip"><b>${esc(p[0])}, $${p[1]} each</b>${esc(p[3])}</div>`).join('')}<p>Bought so far: about $${sum} before tax.</p>`)}
 ${fold('uni', 'Universal', T.notes.map(x => `<div class="tip"><b>${esc(x[0])}</b>${esc(x[1])}</div>`).join(''))}</section></div>`;
@@ -281,27 +297,27 @@ function named(f) {
   if (S.me.name) return f();
   sheet(`<h2>Who's this?</h2><p>So the others can see who changed it.</p><div class="who">${T.people.map(p => `<button data-name="${esc(p)}">${duck(T.people.indexOf(p), 58)}<b>${esc(p)}</b></button>`).join('')}</div>`, e => { const n = e.target.closest('[data-name]')?.dataset.name; if (n) { S.me.name = n; status('All good'); f(); } });
 }
-const undoRide = (id, at) => { if (at && R.last(id)?.at !== at) return toast('Someone changed it again since.'); if (R.undo(id)) { buzz(); toast(`${T.B.find(b => b[1] === id)[2]}: ${R.say(R.ride(id))}`); } };
-const editRide = id => named(() => {
-  const b = T.B.find(x => x[1] === id), c = R.last(id), r = R.ride(id), seen = JSON.stringify(r); let st = r.st, auto = !r.e, kept = [r.s || '', r.e || ''];
-  sheet(`<p class="tm">${esc(T.D[b[4] - 1].w)}</p><h2>${esc(b[2])}</h2>${noteOf(b) && !c ? `<p>${esc(noteOf(b))}</p>` : ''}${c ? `<div class="box chg"><p>${esc(whoDid(id))}</p>${c.v.un || !c.v.was ? '' : '<button data-u="1">Undo</button>'}</div>` : ''}
-<div class="seg" role="group" aria-label="Status">${Object.entries(R.LABEL).map(([k, v]) => `<button data-s="${k}">${v}</button>`).join('')}</div>
+const undoRide = (id, at) => { if (at && R.last(id)?.at !== at) return toast('Someone changed it again since.'); if (R.undo(id)) { buzz(); askDay([dayOfRide(id)], () => toast(`${T.B.find(b => b[1] === id)[2]}: ${R.say(R.ride(id))}`)); } };
+const editRide = (id, aim = '') => named(() => {
+  const b = T.B.find(x => x[1] === id), c = R.last(id), r = R.ride(id), seen = JSON.stringify(r); let st = aim ? 'booked' : r.st, auto = !r.e, kept = [r.s || '', r.e || ''];
+  sheet(`<p class="tm">${esc(T.D[b[4] - 1].w)}</p><h2>${esc(b[2])}</h2>${aim ? `<p>What time did you get? We're aiming for <b>${esc(aim)}</b>.</p>` : ''}${noteOf(b) && !c && !aim ? `<p>${esc(noteOf(b))}</p>` : ''}${c ? `<div class="box chg"><p>${esc(whoDid(id))}</p>${c.v.un || !c.v.was ? '' : '<button data-u="1">Undo</button>'}</div>` : ''}
+${aim ? '' : `<div class="seg" role="group" aria-label="Status">${Object.entries(R.LABEL).map(([k, v]) => `<button data-s="${k}">${v}</button>`).join('')}</div>`}
 <div class="two2"><label><b>Start</b><input type="time" id="rs" value="${kept[0]}"></label><label><b>End</b><input type="time" id="re" value="${kept[1]}"></label></div>
 <p id="rerr" role="alert"></p><div class="row" id="rgo"><button class="go" data-ok="1">Save</button></div>`, e => {
     const d = e.target.closest('button')?.dataset; if (!d) return;
-    if (d.u) { undoRide(id, c.at); shut(); }
+    if (d.u) shut(() => undoRide(id, c.at));
     if (d.s) { if (st === 'booked') kept = [$('rs').value, $('re').value]; st = d.s; [$('rs').value, $('re').value] = st === 'booked' ? kept : ['', '']; show(); }
     if (d.no) show();
     if (d.ok || d.any) {
       const s = $('rs').value, z = $('re').value; $('rerr').className = '';
       if (st === 'booked' && (!s || !z)) { $('rerr').textContent = 'Add a start and an end time.'; return; }
       if (st === 'booked' && z <= s) { $('rerr').textContent = 'The end has to be after the start. Check AM and PM.'; return; }
-      if (JSON.stringify(R.ride(id)) !== seen && !d.any) { toast('Someone just changed this ride. Here\'s the new time.'); return editRide(id); }
-      const hits = st === 'booked' && !d.any ? R.clashes(id, s, z) : [];
-      if (hits.length) { $('rerr').className = 'box'; $('rerr').innerHTML = `<b>This overlaps ${hits.map(h => `${esc(h.n)}, ${R.span2(h.r)}`).join(', and ')}.</b><br>The day's order won't change.`; $('rgo').className = 'row even'; $('rgo').innerHTML = '<button class="go" data-any="1">Save anyway</button><button data-no="1">Go back</button>'; $('rgo').scrollIntoView({ block: 'end' }); return; }
+      if (JSON.stringify(R.ride(id)) !== seen && !d.any) { toast('Someone just changed this ride. Here\'s the new time.'); return editRide(id, aim); }
+      const hits = st === 'booked' && !d.any ? (aim ? BN.near(id, s, z) : R.clashes(id, s, z)) : [];
+      if (hits.length) { $('rerr').className = 'box'; $('rerr').innerHTML = `<b>${aim ? hits.map(esc).join('<br>') : `This overlaps ${hits.map(h => `${esc(h.n)}, ${R.span2(h.r)}`).join(', and ')}.`}</b><br>The day's order won't change.`; $('rgo').className = 'row even'; $('rgo').innerHTML = '<button class="go" data-any="1">Save anyway</button><button data-no="1">Go back</button>'; $('rgo').scrollIntoView({ block: 'end' }); return; }
       const n = { st, s: st === 'booked' ? s : null, e: st === 'booked' ? z : null };
       if (JSON.stringify({ s: n.s, e: n.e, st }) === JSON.stringify({ s: r.s, e: r.e, st: r.st })) return shut();
-      const at = R.save(id, n); buzz(); shut(); toast(`${b[2]}: ${R.say(R.ride(id))}`, 'Undo', () => undoRide(id, at));
+      const at = R.save(id, n); buzz(); shut(() => askDay([b[4]], () => toast(`${b[2]}: ${R.say(R.ride(id))}`, 'Undo', () => undoRide(id, at)), () => R.last(id)?.at === at && R.undo(id)));
     }
   });
   const show = () => { document.querySelectorAll('#body [data-s]').forEach(x => { x.classList.toggle('on', x.dataset.s === st); x.setAttribute('aria-pressed', x.dataset.s === st); }); $('rerr').className = ''; $('rerr').textContent = ''; $('rgo').className = 'row one'; $('rgo').innerHTML = '<button class="go" data-ok="1">Save</button>'; };
@@ -346,17 +362,45 @@ ${got.bad.length ? `<h3 class="cant">Couldn't read ${got.bad.length === 1 ? 'thi
     if (d.ok) {
       if (list.some(g => JSON.stringify(R.ride(g.id)) !== seen[g.id])) { toast('Someone just changed a time. Check again.'); return checkTimes(got, text); }
       const r = {}; for (const g of list) r[g.id] = R.save(g.id, next[g.id]);
-      put('paste', { r }); const at = S.sh.paste.at; buzz(); shut(); toast(`${n} ${t} saved`, 'Undo', () => undoPaste(at));
+      put('paste', { r }); const at = S.sh.paste.at; buzz(); shut(() => askDay([...new Set(list.map(g => ride(g.id)[4]))], () => toast(`${n} ${t} saved`, 'Undo', () => undoPaste(at)), () => undoPaste(at, true)));
     }
   });
 }
 // One Undo for the whole message. A time someone changed since then is left alone.
-const undoPaste = at => {
+const undoPaste = (at, quiet) => {
   const p = S.sh.paste; if (!p?.v?.r || p.at !== at) return toast('There\'s a newer update now.');
   const l = Object.entries(p.v.r), ok = l.filter(([id, a]) => R.last(id)?.at === a && R.undo(id)).length; put('paste', null); buzz();
-  toast(ok === l.length ? `Put back ${ok} ${ok === 1 ? 'time' : 'times'}` : `Put back ${ok}. ${l.length - ok} changed since, so ${l.length - ok === 1 ? 'it stays' : 'they stay'}.`);
+  if (!quiet) askDay([...new Set(l.map(([id]) => dayOfRide(id)))], () => toast(ok === l.length ? `Put back ${ok} ${ok === 1 ? 'time' : 'times'}` : `Put back ${ok}. ${l.length - ok} changed since, so ${l.length - ok === 1 ? 'it stays' : 'they stay'}.`));
 };
 const lastPaste = () => { const p = S.sh.paste; if (!p?.v?.r || Date.now() - p.at > 864e5) return ''; const n = Object.keys(p.v.r).length; return `<div class="box chg"><p>${esc(p.by || 'Someone')} updated ${n} ${n === 1 ? 'ride' : 'rides'} ${ago(p.at)}.</p><button data-unpaste="${p.at}">Undo</button></div>`; };
+// ---- Adjust the day: when a pass time moves, offer an order that fits it ----
+const dayOfRide = id => T.B.find(b => b[1] === id)[4];
+// Asks about each day that no longer fits, one at a time. `done` says what was saved; `back` takes the time change back too.
+function askDay(ds, done, back) {
+  refill(); const d = ds.find(x => A.misfits(x).length && !A.kept(x)); if (!d) return done?.();
+  const v = A.solve(d), c = v && A.compare(d, v); if (c && !c.moved.length && !c.gone.length) { A.use(d, v); refill(); return askDay(ds, done, back); } // nothing to move, it fits during another stop
+  adjustDay(d, () => askDay(ds.filter(x => x !== d), done, back), back);
+}
+function adjustDay(d, after, back) {
+  refill(); const bad = A.misfits(d), v = bad.length && A.solve(d), day1 = T.D[d - 1].w, seen = A.stamp(d); let chose = false;
+  if (!bad.length) { toast(`${day1} already fits`); return; }
+  const what = `<p>${bad.map(x => `<b>${esc(x.n)}</b> is now ${whole(R.span2(x.r))}.`).join('<br>')}</p>`;
+  if (!v) return sheet(`<h2>This doesn't fit ${esc(day1)}</h2>${what}<p>There's no good way to fit ${bad.length > 1 ? 'these' : 'it'} around your other passes, dinner and the fireworks. Your pass is saved, and the day stays as it was.</p><div class="row even"><button class="go" data-no="1">OK</button><button class="line" data-ed="${bad[0].id}">Change time</button></div>`, e => {
+    const q = e.target.closest('button')?.dataset; if (!q || chose) return; if (q.no) { chose = true; A.keep(d); shut(after); } if (q.ed) editRide(q.ed);
+  });
+  const c = A.compare(d, v), row = r => `<div class="mv"><b>${esc(r.n)}</b><p>${r.from ? `<span class="s">Was ${r.from}, now</span> ` : '<span class="s">New stop at</span> '}<b class="nb">${r.tm}</b></p></div>`;
+  sheet(`<h2>Adjust ${esc(day1)}?</h2>${what}<h3>What moves</h3>${c.moved.map(row).join('')}${c.gone.map(i => `<div class="mv"><b>${esc(i.n)}</b><p>Comes off the day</p></div>`).join('')}${c.during.map(([a, b]) => `<div class="mv"><b>${esc(a)}</b><p>Fits during ${esc(b)}</p></div>`).join('')}
+<div class="folds">${fold('newday', 'See the whole day', `<ol class="nd">${c.rows.map(r => `<li><b class="nb">${r.tm}</b> ${esc(r.n)}</li>`).join('')}</ol>`)}</div>
+<div class="row even stick"><button class="go" data-use="1">Use this plan</button><button class="line" data-no="1">Keep old plan</button></div>`, e => {
+    const q = e.target.closest('button')?.dataset; if (!q || chose) return;
+    if (q.no) { chose = true; A.keep(d); buzz(); shut(after); }
+    if (q.use) {
+      if (A.stamp(d) !== seen) { toast('Something just changed. Check again.'); return adjustDay(d, after, back); }
+      chose = true; const un = A.use(d, v); buzz(); shut(() => { refill(); render(); if (tab === 'today') { day = d; render(); } toast(`${day1} updated`, 'Undo', () => { if (!un()) return toast('Someone changed it since.'); back?.(); refill(); render(); }); });
+    }
+  });
+}
+const fitLook = d => A.misfits(d).length && !A.kept(d) ? `<button class="wide" data-fit="${d}">Fit the new pass time into the day</button>` : '';
 function openRide(id) {
   const r = T.R.find(q => q[0] === id), f = !!S.me.fav[id], o = !!S.me.rode[id];
   sheet(`<p class="a">${esc(T.P[r[1]])} · ${['Don\'t leave without it', 'If the line\'s short', 'For the thrill people'][r[2] - 1]}</p><h2>${esc(r[3])}</h2><p>${esc(r[4])}</p><div class="row even"><button class="go" data-r="rode">${o ? 'Haven\'t ridden it' : 'Rode it'}</button><button data-r="fav">${f ? 'Remove star' : 'Star it'}</button></div>`, e => {
@@ -489,6 +533,12 @@ view.addEventListener('click', e => {
   else if (d.day) { day = +d.day; const p = parkOf(nextStop(day) || stops(day)[0]) || parkOf(stops(day).find(parkOf) || {}); if (p) park = p; render(); }
   else if (d.do) mark(d.do, 'done'); else if (d.sk) mark(d.sk, 'skip');
   else if (d.catch) catchUp(d.catch);
+  else if (d.fit) adjustDay(+d.fit);
+  else if (d.in) scanIn(d.in); else if (d.soon) BN.later(d.soon, false);
+  else if (d.got) editRide(d.got, BN.current(day)?.aim || ' ');
+  else if (d.none) answer(`${passName(d.none)}: none left`, BN.none(d.from, d.none));
+  else if (d.rode) answer(`Rode ${passName(d.rode)}`, BN.rode(d.rode));
+  else if (d.later) answer('Saved for later', BN.later(d.later, true));
   else if (d.edit || d.keep) editRide(d.edit || d.keep); else if (d.up) history.back();
   else if (d.send) sendTimes(); else if (d.paste) pasteTimes(); else if (d.unpaste) undoPaste(+d.unpaste);
   else if (d.wx) openWeather(); else if (d.go) go(d.go);
@@ -510,9 +560,9 @@ $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dat
 
 let sig = '';
 // Put the current ride times into the plan's sentences, whenever one changes.
-function refill() { const n = T.B.map(b => R.say(R.ride(b[1]))).join(); if (n === sig) return; sig = n; T = JSON.parse(R.fillIn(T0)); R.useTrip(T); }
+function refill() { const n = T.B.map(b => R.say(R.ride(b[1]))).join() + A.sig(); if (n === sig) return; sig = n; T = JSON.parse(R.fillIn(T0)); R.useTrip(T); BN.useNext(T); A.apply(T); }
 async function begin({ trip, room }) {
-  T0 = JSON.stringify(trip); T = trip; R.useTrip(T); refill(); setClock(T.tz, T.start);
+  T0 = JSON.stringify(trip); T = trip; R.useTrip(T); BN.useNext(T); refill(); setClock(T.tz, T.start);
   PK = await fetch('data/parks.json').then(r => r.json()).catch(() => ({}));
   const n = now(); liveDay = n.day >= 1 && n.day <= T.D.length ? n.day : 0; day = liveDay || 2;
   if (n.day <= 1) day = liveDay || 1;

@@ -1,5 +1,5 @@
 // Saves the whole app on the phone. Everything opens from the saved copy; a new version replaces it as one piece.
-const CACHE = 'trail-4c26adac4c';
+const CACHE = 'trail-96eb3627a9';
 const FILES = [
  "./",
  "app.css",
@@ -119,7 +119,9 @@ const FILES = [
  "icons/icon-192.png",
  "icons/icon-512.png",
  "index.html",
+ "js/adjust.js",
  "js/app.js",
+ "js/booknext.js",
  "js/config.js",
  "js/core.js",
  "js/live.js",
