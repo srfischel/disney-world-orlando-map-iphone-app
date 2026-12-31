@@ -111,7 +111,7 @@ function today() {
   const pic = scene({ night, park: here });
   view.innerHTML = `<header id="hero" class="${night ? 'night' : ''}" style="--band:${BAND[night ? 'night' : 'day']}"><div class="band">
 <div id="days" role="group" aria-label="Days">${T.D.map((q, i) => `<button data-day="${i + 1}" class="${i + 1 === day ? 'on' : ''}" aria-pressed="${i + 1 === day}" aria-label="${q.w}, ${T.NM[i]}"><small>${q.w.slice(0, 3)}</small>${+dateOf(i + 1).slice(-2)}</button>`).join('')}</div>
-<div class="hd"><h1><button data-about="1">${esc(T.NM[day - 1])}${CHEV}</button></h1>${wx ? `<button class="wx" data-wx="1" aria-label="Weather">${nowWx ? `<b>${LIVE.wx.now[0]}°</b>` : `<b>${wx.hi}°</b>`}<span>${wx.rain >= 30 ? `${wx.rain}% rain` : sky(wx.code)}</span></button>` : '<i></i>'}
+<div class="hd${T.NM[day - 1].length > 13 ? ' long' : ''}"><h1><button data-about="1">${esc(T.NM[day - 1])}${CHEV}</button></h1>${wx ? `<button class="wx" data-wx="1" aria-label="Weather">${nowWx ? `<b>${LIVE.wx.now[0]}°</b>` : `<b>${wx.hi}°</b>`}<span>${wx.rain >= 30 ? `${wx.rain}% rain` : sky(wx.code)}</span></button>` : '<i></i>'}
 <p>${k ? `${k} of ${a.length} finished` : esc(d.t)}${until > 0 ? `, ${until} ${until === 1 ? 'day' : 'days'} to go` : ''}</p></div></div><div id="post">${pic}<button data-wx="1" aria-label="Weather"></button></div></header>
 <div class="page">${bn && !bn.later ? bookCard(bn) : n ? `<section id="card"><button class="x" data-stop="${n.id}"><span><p class="tm">${esc(when(n))}</p><h2>${esc(n.n)}</h2>${booked(n).length ? passLine(n) : ''}</span>${CHEV}</button>
 <div class="row one">${BN.door(n) ? `<button class="go in" data-in="${BN.door(n)}">We're in, book next</button>` : `<button class="go" data-do="${n.id}">Done</button>`}</div>
@@ -153,7 +153,7 @@ function trailMap(a, n) {
   const owlAt = a.length > 4 ? (day * 5 + 1) % (a.length - 2) + 1 : a.length - 1;
   return `<section id="trail" aria-label="Trail map of the day"><div class="sky${from < 0 ? ' dayonly' : ''}" aria-hidden="true"><i></i><i></i></div><svg id="road" aria-hidden="true"></svg>${a.map((i, q) => {
     const right = q % 2 === 1, late = from >= 0 && q >= from, l = landmark(i, q, late), b = booked(i), done = over(i), nx = i === n;
-    return `<div class="st ${right ? 'r' : 'l'}${done ? ' over' : ''}${nx ? ' nx' : ''}${late ? ' late' : ''}">${scenery(q, right, owlAt, late, magic || /wizarding|^paris/i.test(i.n))}<button class="stop" data-stop="${i.id}"><span class="lm">${l ? `<img src="art/l-${l}.webp" alt="">` : art(i.ic, 'flat')}</span><span class="lab">${nx ? '<span class="nw">Next stop</span>' : ''}<span class="tm">${esc(i.tm)}</span><b>${esc(i.n)}</b>${done ? '' : b.length ? b.map(x => `<span class="mn bkd">${whole(esc(x))}</span>`).join('') : i.rs ? '<span class="mn bkd">Reserved</span>' : ''}${done ? `<span class="fin">${has('done:' + i.id) ? TICK + 'Finished' : 'Skipped'}</span>` : ''}</span></button>${nx ? `<span class="flock" aria-hidden="true">${[3, 2, 1, 0].map(k => duck(k, 34)).join('')}</span>` : has('done:' + i.id) ? `<i class="chk">${TICK}</i>` : ''}</div>`;
+    return `<div class="st ${right ? 'r' : 'l'}${done ? ' over' : ''}${nx ? ' nx' : ''}${late ? ' late' : ''}">${scenery(q, right, owlAt, late, magic || /wizarding|^paris/i.test(i.n))}<button class="stop" data-stop="${i.id}"><span class="lm">${l ? `<span class="tile"><img src="art/d-${l}.webp" alt=""></span>` : art(i.ic, 'flat')}</span><span class="lab">${nx ? '<span class="nw">Next stop</span>' : ''}<span class="tm">${esc(i.tm)}</span><b>${esc(i.n)}</b>${done ? '' : b.length ? b.map(x => `<span class="mn bkd">${whole(esc(x))}</span>`).join('') : i.rs ? '<span class="mn bkd">Reserved</span>' : ''}${done ? `<span class="fin">${has('done:' + i.id) ? TICK + 'Finished' : 'Skipped'}</span>` : ''}</span></button>${nx ? `<span class="flock" aria-hidden="true">${[3, 2, 1, 0].map(k => duck(k, 34)).join('')}</span>` : has('done:' + i.id) ? `<i class="chk">${TICK}</i>` : ''}</div>`;
   }).join('')}${from < 0 ? '<div style="height:90px"></div>' : ''}<div class="finale" ${from < 0 ? 'hidden' : ''} aria-hidden="true"><img src="art/t-fw1.webp" alt=""><img src="art/t-fw2.webp" alt=""><img src="art/t-fw3.webp" alt=""></div></section>`;
 }
 const ICON = {
@@ -488,7 +488,7 @@ function openPic(id) {
 function more() {
   const pk = packList().flatMap(k => k[1]), pr = preList(), met = get('meet');
   const row = (k, ic, n, sub, go1) => `<button data-${go1 ? 'go' : 'open'}="${k}"><img src="art/${ic}.webp" alt=""><span><b>${n}</b><span class="s">${esc(sub)}</span></span>${CHEV}</button>`;
-  view.innerHTML = `<div class="pad"><h1>More</h1><div class="mlist">${row('family', 'i-family', 'Family', met ? `Meet at ${met.n}` : 'Status and meeting spot', 1)}${row('guide', 'i-guide', 'Guide', 'Food, tips and search', 1)}${row('pack', 'g-pack', 'Packing list', `${ticked(pk)} of ${pk.length} packed`)}${row('pre', 'g-plane', 'Before you go', `${ticked(pr)} of ${pr.length} done`)}${row('pass', 'g-world', 'World Showcase', `${Object.values(S.me.pass).filter(Boolean).length} of ${T.C.length} stamped`)}${row('memories', 'g-mem', 'Memories', pics.length ? `${pics.length} ${pics.length === 1 ? 'photo' : 'photos'}` : 'Your photos', 1)}<button data-sun="1">${SUN}<span><b>${S.me.sun ? 'Show the art again' : 'Bright sun mode'}</b><span class="s">${S.me.sun ? 'Back to the pictures' : 'Bigger, black on white'}</span></span></button></div></div>`;
+  view.innerHTML = `<div class="pad"><h1>More</h1><div class="mlist">${row('family', 'd-lagoon', 'Family', met ? `Meet at ${met.n}` : 'Status and meeting spot', 1)}${row('guide', 'd-globe', 'Guide', 'Food, tips and search', 1)}${row('pack', 'd-bags', 'Packing list', `${ticked(pk)} of ${pk.length} packed`)}${row('pre', 'd-fly', 'Before you go', `${ticked(pr)} of ${pr.length} done`)}${row('pass', 'd-nations', 'World Showcase', `${Object.values(S.me.pass).filter(Boolean).length} of ${T.C.length} stamped`)}${row('memories', 'd-castle', 'Memories', pics.length ? `${pics.length} ${pics.length === 1 ? 'photo' : 'photos'}` : 'Your photos', 1)}<button data-sun="1">${SUN}<span><b>${S.me.sun ? 'Show the art again' : 'Bright sun mode'}</b><span class="s">${S.me.sun ? 'Back to the pictures' : 'Bigger, black on white'}</span></span></button></div></div>`;
 }
 
 // ---- Guide, packing, passport, search ----
@@ -496,7 +496,7 @@ let ask = '';
 const ticked = l => l.filter(x => S.me.pack[x[0]]).length;
 const preList = () => T.pre.map((t, i) => ['pre' + i, t]);
 function guide() {
-  const home = `<button class="mem fdg" data-open="food"><img src="art/l-supper.webp" alt=""><span><b>Food</b><span class="s">What to eat, every day</span></span></button><h2 class="sech">Good to know</h2><div class="list">${T.SX.map(g => `<details><summary>${esc(g[0])}</summary>${g[1].map(tip).join('')}</details>`).join('')}</div>`;
+  const home = `<button class="mem fdg" data-open="food"><img src="art/d-supper.webp" alt=""><span><b>Food</b><span class="s">What to eat, every day</span></span></button><h2 class="sech">Good to know</h2><div class="list">${T.SX.map(g => `<details><summary>${esc(g[0])}</summary>${g[1].map(tip).join('')}</details>`).join('')}</div>`;
   const find = () => {
     const q = ask.trim().toLowerCase(); if (q.length < 2) return home;
     const hit = a => a.join(' ').toLowerCase().includes(q);
@@ -535,6 +535,7 @@ function map() {
 const nextFor = k => { const d = T.D.findIndex((x, i) => i + 1 === day && x.i.some(s => parkOf(s) === k)) + 1; const i = d && stops(d).find(s => !over(s) && parkOf(s) === k && spot(s)); return i ? { id: i.id, n: i.n, p: spot(i), tm: i.tm } : null; };
 
 // ---- shell ----
+const TI = Object.fromEntries(Object.entries({ today: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14', passes: 'M13 3L5 14h6l-1 7 8-11h-6z', more: 'M4 7h16M4 12h16M4 17h16' }).map(([k, d]) => [k, `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`]));
 const TABS = { today: ['Today', 'today', today], map: ['Map', 'map', map], passes: ['Passes', 'passes', passes], more: ['More', 'more', more] };
 const SUB = { rides: [rides, 'map'], family: [family, 'more'], guide: [guide, 'more'], memories: [memories, 'more'] }; // pages inside a tab
 // What still needs doing in Passes, shown as a number on the tab.
@@ -594,7 +595,7 @@ async function begin({ trip, room }) {
   const n = now(); liveDay = n.day >= 1 && n.day <= T.D.length ? n.day : 0; day = liveDay || 2;
   if (n.day <= 1) day = liveDay || 1;
   park = parkOf(stops(day).find(parkOf) || {}) || 'ep';
-  $('tabs').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}"><img src="art/i-${v[1]}.webp" alt=""><span>${v[0]}</span>${k === 'passes' ? '<i class="bdg" hidden></i>' : ''}</button>`).join('');
+  $('tabs').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${TI[v[1]]}<span>${v[0]}</span>${k === 'passes' ? '<i class="bdg" hidden></i>' : ''}</button>`).join('');
   $('tabs').hidden = false; $('bar').innerHTML = helpBar(); view.classList.remove('full');
   pics = await photos.all().catch(() => []);
   render(); onChange(() => { refill(); soon(); }); onGeo(soon);

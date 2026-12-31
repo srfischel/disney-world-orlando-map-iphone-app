@@ -1,0 +1,49 @@
+/* Art deco poster look. A skin on top of app.css: it changes how things look, never what they do. */
+@font-face{font-family:Josefin;font-weight:700;src:url(fonts/josefin-sans-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;font-weight:300 599;src:url(fonts/figtree-500.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;font-weight:600 799;src:url(fonts/figtree-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;font-weight:800 900;src:url(fonts/figtree-800.woff2) format("woff2");font-display:swap}
+body:not(.sunny){--bg:light-dark(#F7EBCF,#0B1F2A);--card:light-dark(#FFFAEC,#15323E);--ink:light-dark(#0B1F2A,#F7EBCF);--soft:light-dark(#3D4A4C,#C9D3CC);--line:light-dark(#DCCBA2,#31515C);--tint:light-dark(#F1E2BE,#1F4350);--go:light-dark(#B8451F,#F2B45C);--goink:light-dark(#fff,#0B1F2A);--a:light-dark(#9A3516,#F2B45C);--blush:light-dark(#F1E2BE,#1F4350);--butter:light-dark(#F2B45C,#F2B45C);--sage:light-dark(#DCE6DC,#1D4A50);--soften:none;font-family:Figtree,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+body:not(.sunny) :is(h1,h2,h3){font-family:Josefin,sans-serif;font-weight:700;letter-spacing:.01em;line-height:1.12}
+body:not(.sunny) :is(button,.list,.panel,.box,.picks>div,.tag,.chips button,.dirs a,textarea,input,.stale,.mem,.tiles button,.who>*,.bkd,.whole){border-radius:10px}
+.tag{border:0!important;background:light-dark(#EBDDB9,#1F4350);color:var(--ink)}.tag.res,.bkd{background:#1D5560!important;color:#fff!important}.tag.pass{background:#F2B45C;color:#0B1F2A}
+/* top of Today: days, poster, then the name in its own band */
+body:not(.sunny) #hero{background:#0B1F2A!important;color:#F7EBCF;display:flex;flex-direction:column}
+body:not(.sunny) .band{display:contents}
+body:not(.sunny) #days{order:0;width:100%;padding:calc(6px + var(--st)) 10px 6px}body:not(.sunny) #days button{border-radius:8px}body:not(.sunny) #days .on{background:#F7EBCF;color:#0B1F2A}
+body:not(.sunny) #post{order:1}body:not(.sunny) .hd{order:2;width:100%;padding:11px 18px 10px;margin:0 auto}
+body:not(.sunny) .hd h1{font-size:33px;color:#F4DDB0;text-transform:uppercase;letter-spacing:.07em}.hd.long h1{font-size:25px!important;letter-spacing:.03em!important}
+body:not(.sunny) #pic{margin-top:0;max-width:640px}#pic.cut::after{display:none}#pic .bgp{object-fit:cover}
+@media(min-width:641px){#pic .bgp{-webkit-mask:none;mask:none}}
+/* next stop */
+body:not(.sunny) #hero+.page{background:var(--card);max-width:none;padding:0}
+body:not(.sunny) #card{max-width:640px;margin:auto;border-radius:0;padding:14px 18px 18px}
+body:not(.sunny) #card .tm{color:light-dark(#9A3516,#F2B45C)}#card h2{font-size:31px}
+body:not(.sunny) #hero+.page:has(.bk),body:not(.sunny) #card.bk{background:#F2B45C;color:#0B1F2A}body:not(.sunny) #card.bk .tm{color:#0B1F2A}body:not(.sunny) #card.bk .go{background:#0B1F2A;color:#fff}body:not(.sunny) #card.bk button:not(.go){background:#FFFAEC;color:#0B1F2A;border:0}
+/* help row and tabs */
+body:not(.sunny) #bar{background:#1D5560;border:0}body:not(.sunny) .hbar button,body:not(.sunny) .hbar .h-help{background:#F7EBCF;color:#0B1F2A}
+body:not(.sunny) #body .hbar{background:#1D5560;border:0}
+body:not(.sunny) #tabs{background:#0B1F2A;border:0;color:#F7EBCF}#tabs svg{width:29px;height:29px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin:4px 0 2px}body:not(.sunny) #tabs .on{color:#F2B45C}body:not(.sunny) #tabs .on span{border:0}
+/* the trail */
+body:not(.sunny) #trail{background:var(--bg);padding-top:34px;margin-top:0}.sky{display:none}
+.lm .tile{display:block;width:174px;margin:auto;border:7px solid light-dark(#FFFAEC,#F4DDB0);outline:1.5px solid light-dark(#0B1F2A22,#0000)}.lm .tile img{width:100%;aspect-ratio:6/5;object-fit:cover}
+.st{margin-bottom:78px}body:not(.sunny) .lab{border-radius:10px;box-shadow:none;background:light-dark(#FFFAEC,#15323E)}.lab b{font:700 21px/1.14 Josefin,sans-serif}
+.over .lm{opacity:.55;filter:grayscale(.5)}.nx .lm::before{display:none}.nx .lab{outline:3px solid #B8451F}.nx .lm .tile{border-color:#F2B45C}.lab .nw{background:light-dark(#B8451F,#B8451F);color:#fff;border-radius:6px}
+.chk{background:#1D5560;border-color:#FFFAEC}.fin svg{background:#1D5560}
+#trail .dc,#trail .tw,#trail .owl,#trail .finale{display:none}
+.duck{object-fit:contain}
+#body{--card:light-dark(#FFFAEC,#15323E)}
+.over .lm{opacity:1;filter:none}.over .lm .tile img{filter:grayscale(.7);opacity:.42}.over .lm .tile{background:light-dark(#FFFAEC,#15323E)}
+.lm .flat{border-radius:0;padding:0;width:174px;border:7px solid light-dark(#FFFAEC,#F4DDB0);background:#2F7F83}
+body:not(.sunny) .wide:not(.up){background:light-dark(#EBDDB9,#1F4350);color:var(--ink)}
+.mlist img,.mem img{border-radius:4px;object-fit:cover}
+body:not(.sunny) #toast{background:#1D5560;border-radius:10px}
+body:not(.sunny) #low{border-radius:0}
+.lm .tile{position:relative;z-index:1}
+
+.st{margin-bottom:112px}#road{shape-rendering:geometricPrecision}.st .stop{padding:0 14px 0 0}.st.r .stop{padding:0 0 0 14px}.st:not(.r) .lm{margin-left:4px}.st.r .lm{margin-right:4px}
+/* readable words on gold and on pale green after dark, and in bright sun */
+body:not(.sunny) .box.pb,#nh #rd,.tag.plan{color:#0B1F2A}
+.sunny .tag.plan,.sunny #nh #rd{color:#000}
+.sunny .lab .nw{background:#000;color:#fff}
+.sunny #tabs svg{width:23px;height:23px;margin:0}
