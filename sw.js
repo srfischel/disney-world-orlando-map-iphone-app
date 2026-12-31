@@ -1,5 +1,5 @@
 // Saves the whole app on the phone. Everything opens from the saved copy; a new version replaces it as one piece.
-const CACHE = 'trail-428710f6b9';
+const CACHE = 'trail-c9564f7710';
 const FILES = [
  "./",
  "app.css",
@@ -15,6 +15,8 @@ const FILES = [
  "art/i-family.webp",
  "art/i-guide.webp",
  "art/i-map.webp",
+ "art/i-more.webp",
+ "art/i-passes.webp",
  "art/i-rides.webp",
  "art/i-today.webp",
  "art/l-alley.webp",

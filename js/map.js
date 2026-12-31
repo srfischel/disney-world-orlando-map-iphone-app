@@ -23,7 +23,8 @@ export async function mountMap(view, o) {
   opt = o;
   if (!view.querySelector('#map')) {
     map?.remove(); map = null; at = null;
-    view.innerHTML = `<div id="mapw"><div id="map"></div><div id="low"><div class="chips" id="mf"></div><div id="nh"><h3></h3><button id="wide" aria-pressed="false">Bigger map</button></div><div id="near"></div></div></div><div id="mtop"><div class="chips" id="mp"></div></div><button id="me" aria-label="Find me"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>`;
+    view.innerHTML = `<div id="mapw"><div id="map"></div><div id="low"><div class="chips" id="mf"></div><div id="nh"><h3></h3><button id="rd"><img src="art/i-rides.webp" alt="">Rides and waits</button><button id="wide" aria-pressed="false">Bigger map</button></div><div id="near"></div></div></div><div id="mtop"><div class="chips" id="mp"></div></div><button id="me" aria-label="Find me"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>`;
+    $('rd').onclick = () => opt.rides();
     map = L.map('map', { zoomControl: false, attributionControl: true, preferCanvas: true, zoomSnap: .05, minZoom: 14, maxZoom: 20, tap: false });
     map.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps');
     map.on('zoomend moveend', arrange);
@@ -41,7 +42,7 @@ export async function mountMap(view, o) {
   $('mf').innerHTML = Object.entries(KIND).map(([k, v]) => `<button data-f="${k}" class="${k === o.filter ? 'on' : ''}" aria-pressed="${k === o.filter}">${v[0]}</button>`).join('');
   $('mp').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   let m;
-  try { m = await load(o.park); } catch { $('nh').firstChild.textContent = 'This map hasn\'t downloaded'; $('near').innerHTML = '<p>Open the app once with signal, and it stays on your phone.</p>'; return; }
+  try { m = await load(o.park); } catch { $('nh').className = 'say'; $('nh').firstChild.textContent = 'This map hasn\'t downloaded'; $('near').innerHTML = '<p>Open the app once with signal, and it stays on your phone.</p>'; return; }
   if (opt !== o || !map) return; // moved on while it loaded
   if (at !== o.park) {
     map.eachLayer(l => map.removeLayer(l)); youDot = null; at = o.park;
@@ -66,6 +67,7 @@ export async function mountMap(view, o) {
   if (o.focus) map.setView(o.focus, 18, { animate: false });
   arrange();
   $('me').classList.toggle('on', !!geo.pos);
+  $('nh').className = f === 'next' && !o.next ? 'say' : '';
   $('nh').firstChild.textContent = f === 'next' ? (o.next ? 'Next stop here' : 'No stops left today') : 'Nearest ' + KIND[f][0].toLowerCase();
   $('near').innerHTML = `<p class="s">${geo.err ? esc(geo.err) : inPark ? 'Walking times from where you are.' : from && f !== 'next' ? `Walking times from ${esc(o.next.n)}, your next stop here.` : 'Walking times show once you\'re in the park.'}</p>${geo.pos || geo.on ? '' : '<div class="row" style="grid-template-columns:1fr"><button class="go" data-loc="1">Use my location</button></div>'}
 ${list.slice(0, 40).map((p, i) => `<button class="it" data-i="${i}"><span class="dot" style="background:${KIND[f][1]}"></span><span><b>${esc(p.n)}</b><span class="s">${esc([p.note || p.tm || (p.best ? 'From your guide' : ''), p.p ? '' : 'Not pinned on the map.'].filter(Boolean).join('. ').replace(/([.!?])\. /, '$1 '))}</span></span><span class="n s">${p.d !== null && !(f === 'next' && !inPark) ? walk(p.d).replace(' walk', '') : ''}</span></button>`).join('')}`;
@@ -101,7 +103,7 @@ function draw(groups) {
 // Every label touches its own land. Labels never travel: if pins are in the way, the pins shrink, then join up.
 const REACH = [4, 7, 10, 13, 15];
 function arrange() {
-  if (!map || !layer || !lands.length) return;
+  if (!map || !layer || !lands.length || !$('mtop')) return; // a turn of the phone can land here after leaving the map
   const size = map.getSize(), z = map.getContainer().getBoundingClientRect(), box = id => { const b = $(id).getBoundingClientRect(); return [b.left - z.left - 2, b.top - z.top - 2, b.right - z.left + 2, b.bottom - z.top + 2]; };
   const fixed = [[-99, -99, size.x + 99, box('mtop')[3]], box('me'), [-99, size.y - 24, size.x + 99, size.y + 99], (b => [b.left - z.left - 2, b.top - z.top - 2, size.x + 9, size.y + 9])(map.attributionControl.getContainer().getBoundingClientRect())];
   const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];

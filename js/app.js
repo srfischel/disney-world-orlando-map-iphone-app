@@ -32,7 +32,7 @@ function sheet(html, fn) {
 }
 let after = null; // what to do once the sheet has closed
 const shut = f => { after = f || null; if (sheetEl.open) history.back(); };
-addEventListener('popstate', () => { if (sheetEl.open) sheetEl.close(); else if (SUB[tab]) go('guide'); });
+addEventListener('popstate', () => { if (sheetEl.open) sheetEl.close(); else if (SUB[tab]) go(SUB[tab][1]); });
 sheetEl.addEventListener('cancel', e => { e.preventDefault(); shut(); });
 sheetEl.addEventListener('close', () => { sheetFn = null; const f = after; after = null; render(); f?.(); });
 sheetEl.onclick = e => {
@@ -100,24 +100,23 @@ const fold = (k, t, h) => h ? `<details data-f="${k}"${folds.has(k) ? ' open' : 
 view.addEventListener('toggle', e => { const k = e.target.dataset?.f; if (k) folds[e.target.open ? 'add' : 'delete'](k); }, true);
 
 // ---- Today ----
+const CHEV = '<svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 const SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>';
 function today() {
   const d = T.D[day - 1], a = stops(day), n = nextStop(day), bn = BN.current(day), t = now(), wx = LIVE.wx?.days[dateOf(day)], k = a.filter(over).length;
-  const until = 1 - t.day, late1 = behind();
+  const until = 1 - t.day, late1 = behind(), soon = bn?.later ? `<button class="soon" data-soon="${bn.from}">Still to book: ${esc(passName(bn.id))}</button>` : '';
   const nowWx = t.day === day && LIVE.wx && Date.now() - LIVE.wx.at < 72e5;
   const night = matchMedia('(prefers-color-scheme:dark)').matches || (t.day === day && (t.min >= 1080 || t.min < 360));
   const here = parkOf(n || a.at(-1)) || parkOf(a.find(parkOf) || {}) || (a.at(-1).ic === 'plane' ? 'fly' : 'hotel');
   const pic = scene({ night, park: here });
   view.innerHTML = `<header id="hero" class="${night ? 'night' : ''}" style="--band:${BAND[night ? 'night' : 'day']}"><div class="band">
 <div id="days" role="group" aria-label="Days">${T.D.map((q, i) => `<button data-day="${i + 1}" class="${i + 1 === day ? 'on' : ''}" aria-pressed="${i + 1 === day}" aria-label="${q.w}, ${T.NM[i]}"><small>${q.w.slice(0, 3)}</small>${+dateOf(i + 1).slice(-2)}</button>`).join('')}</div>
-<div class="hd"><h1>${esc(T.NM[day - 1])}</h1>${wx ? `<button class="wx" data-wx="1" aria-label="Weather">${nowWx ? `<b>${LIVE.wx.now[0]}°</b>` : `<b>${wx.hi}°</b>`}<span>${wx.rain >= 30 ? `${wx.rain}% rain` : sky(wx.code)}</span></button>` : '<i></i>'}
-<p>${k ? `${k} of ${a.length} finished` : esc(d.t)}${until > 0 ? `, ${until} ${until === 1 ? 'day' : 'days'} to go` : ''}</p></div></div>${pic}</header>
-<div class="page">${bn && !bn.later ? bookCard(bn) : n ? `<section id="card"><button class="x" data-stop="${n.id}"><p class="tm">${esc(when(n))}</p><h2>${esc(n.n)}</h2>${booked(n).length ? passLine(n) : `<p id="ds">${esc(n.b)}</p>`}</button>
-<div class="row">${BN.door(n) ? `<button class="go in" data-in="${BN.door(n)}">We're in, book next</button>` : `<button class="go" data-do="${n.id}">Done</button>`}<button class="line" data-stop="${n.id}">More</button></div>
-${late1 ? `<button class="wide" data-catch="${late1.id}">Running late? Skip to ${esc(late1.n)}</button>` : ''}</section>`
-    : `<section id="card"><h2>That's the day</h2></section>`}
-${bn?.later ? `<button class="wide" data-soon="${bn.from}">Still to book: ${esc(passName(bn.id))}</button>` : ''}${n && !(bn && !bn.later) ? fitLook(day) + keepLook(day) : ''}</div>${trailMap(a, n)}
-<div class="page">${tomorrow(d)}<section class="panel folds">${fold('day', 'About today', `${d.intro ? `<p>${esc(d.intro)}</p>` : ''}${dirs(day)}`)}</section></div>`;
+<div class="hd"><h1><button data-about="1">${esc(T.NM[day - 1])}${CHEV}</button></h1>${wx ? `<button class="wx" data-wx="1" aria-label="Weather">${nowWx ? `<b>${LIVE.wx.now[0]}°</b>` : `<b>${wx.hi}°</b>`}<span>${wx.rain >= 30 ? `${wx.rain}% rain` : sky(wx.code)}</span></button>` : '<i></i>'}
+<p>${k ? `${k} of ${a.length} finished` : esc(d.t)}${until > 0 ? `, ${until} ${until === 1 ? 'day' : 'days'} to go` : ''}</p></div></div><div id="post">${pic}<button data-wx="1" aria-label="Weather"></button></div></header>
+<div class="page">${bn && !bn.later ? bookCard(bn) : n ? `<section id="card"><button class="x" data-stop="${n.id}"><span><p class="tm">${esc(when(n))}</p><h2>${esc(n.n)}</h2>${booked(n).length ? passLine(n) : ''}</span>${CHEV}</button>
+<div class="row one">${BN.door(n) ? `<button class="go in" data-in="${BN.door(n)}">We're in, book next</button>` : `<button class="go" data-do="${n.id}">Done</button>`}</div>
+${late1 ? `<button class="soon" data-catch="${late1.id}">Running late? Skip ahead</button>` : ''}${soon}</section>`
+    : `<section id="card"><h2>That's the day</h2><div class="row"><button class="line" data-about="1">${day < T.D.length ? 'See tomorrow' : 'About today'}</button></div>${soon}</section>`}</div>${trailMap(a, n)}`;
   drawTrail($('trail')); fitCard();
 }
 // One ride to book, right after scanning in. Everyone's phone shows the same one.
@@ -135,13 +134,15 @@ function scanIn(id) {
 }
 // A pass worth checking for until the day it's for, or until someone adds its time.
 const keepLook = d => T.keep && d <= T.keep.day && now().day <= T.keep.day && R.ride(T.keep.id).st !== 'booked' ? `<button class="wide" data-keep="${T.keep.id}">${esc(T.keep.t)}</button>` : '';
+// Tap the day's name for what it's about, directions and tomorrow.
+const about = () => { const d = T.D[day - 1]; sheet(`<h2>${esc(T.NM[day - 1])}</h2><p class="s">${esc(d.w)}, ${esc(d.t)}</p>${d.intro ? `<p>${esc(d.intro)}</p>` : ''}${dirs(day)}${tomorrow(d)}`); };
 // How each day ends: when to leave tomorrow.
 const tomorrow = d => { const t = d.n.replace(/^(Tomorrow:|The end\.)\s*/, ''); return `<section class="panel tmr"><h2>${/^Tomorrow/.test(d.n) ? 'Tomorrow' : 'The end'}</h2><p>${esc(t[0].toUpperCase() + t.slice(1))}</p></section>`; };
 const dirs = d => { const g = T.go?.[d] || [], to = q => /Android/.test(navigator.userAgent) ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q) : 'https://maps.apple.com/?daddr=' + encodeURIComponent(q); return g.length ? `<div class="dirs">${g.map(x => `<a href="${esc(to(x[1]))}" target="_blank" rel="noopener">Directions to ${esc(x[0])}</a>`).join('')}</div>` : ''; };
 // The picture gives up some sky on small phones, so every button on the card shows.
 function fitCard() {
   const pic = $('pic'); if (!pic) return;
-  pic.style.height = ''; const last = [...view.querySelectorAll('#card .wide, #card .row')].at(-1); if (!last || S.me.sun) return;
+  pic.style.height = ''; const last = [...view.querySelectorAll('#card .row, #card .soon')].at(-1); if (!last || S.me.sun) return;
   const full = pic.offsetWidth * 230 / 390, over = last.getBoundingClientRect().bottom + view.scrollTop + 10 - view.getBoundingClientRect().bottom;
   if (over > 0) pic.style.height = (full - over < 46 ? 0 : full - over) + 'px';
   pic.classList.toggle('cut', over > 4); pic.querySelector('.in').style.bottom = over > 0 ? -Math.min(over, full * .3) + 'px' : '';
@@ -156,6 +157,7 @@ function trailMap(a, n) {
   }).join('')}${from < 0 ? '<div style="height:90px"></div>' : ''}<div class="finale" ${from < 0 ? 'hidden' : ''} aria-hidden="true"><img src="art/t-fw1.webp" alt=""><img src="art/t-fw2.webp" alt=""><img src="art/t-fw3.webp" alt=""></div></section>`;
 }
 const ICON = {
+  late: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
   b: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7M12 14Q12 9 5 8M12 14q0-5 7-6M8 5L5 8l3 3M16 5l3 3-3 3"/></svg>',
   out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l8-7 8 7M6 11v9h12v-9M10 20v-5h4v5"/></svg>',
   wc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3q6 7 6 11a6 6 0 01-12 0q0-4 6-11zM9 14q0 3 3 3"/></svg>',
@@ -201,9 +203,11 @@ function food(d, i, back1 = '', id = null) {
 const backTo = id => id ? openStop(id) : help('help');
 const toHelp = '<button class="back" data-b="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Help</button>';
 function helpMenu(i, dn, back1, id) {
-  sheet(`${back1}<h2>Help</h2><div class="menu"><button data-m="alt">${ICON.b}<span><b>Plan B</b>Running late, or it isn't working</span></button><button data-m="bail">${ICON.out}<span><b>Bail out</b>Head back to the hotel</span></button><button data-m="sun">${SUN}<span><b>${S.me.sun ? 'Show the art again' : 'Bright sun mode'}</b>${S.me.sun ? 'Back to the pictures' : 'Bigger, black on white'}</span></button></div>${T.help?.days.includes(dn) ? fold('help', esc(T.help.title), `<p>${esc(T.help.text)}</p>`) : ''}`, e => {
+  const late = !id && dn === day && behind();
+  sheet(`${back1}<h2>Help</h2><div class="menu">${late ? `<button data-m="late">${ICON.late}<span><b>Catch up</b>Skip to ${esc(late.n)}</span></button>` : ''}<button data-m="alt">${ICON.b}<span><b>Plan B</b>Running late, or it isn't working</span></button><button data-m="bail">${ICON.out}<span><b>Bail out</b>Head back to the hotel</span></button><button data-m="sun">${SUN}<span><b>${S.me.sun ? 'Show the art again' : 'Bright sun mode'}</b>${S.me.sun ? 'Back to the pictures' : 'Bigger, black on white'}</span></button></div>${T.help?.days.includes(dn) ? fold('help', esc(T.help.title), `<p>${esc(T.help.text)}</p>`) : ''}`, e => {
     const b = e.target.closest('button')?.dataset; if (!b) return;
     if (b.b) openStop(id);
+    if (b.m === 'late') { catchUp(late.id); shut(); }
     if (b.m === 'alt') planB(i, dn, back1 || toHelp, id);
     if (b.m === 'bail') bail(dn, back1 || toHelp, id);
     if (b.m === 'sun') { setMe('sun', !S.me.sun); shut(); }
@@ -255,7 +259,8 @@ ${fold('care', 'Food, bathroom and rest', dl(['Eat', 'Bathroom', 'Sit']))}</div>
   });
 }
 function openWeather() {
-  const w = LIVE.wx.days[dateOf(day)], c = now();
+  const w = LIVE.wx?.days[dateOf(day)], c = now();
+  if (!w) return sheet(`<h2>Weather</h2><p>${navigator.onLine === false ? 'No signal, and no forecast saved for this day yet.' : 'The forecast for this day isn\'t here yet. Try again in a bit.'}</p>`);
   sheet(`<h2>${esc(T.D[day - 1].w)}</h2><p class="s">Forecast for the parks, updated ${ago(LIVE.wx.at)}${day - c.day > 6 ? '. This far out, it will change' : ''}.</p>${w.h.filter(h => h[0] >= 7 && h[0] <= 22).map(h => `<div class="it two"><span><b>${h[0] % 12 || 12} ${h[0] < 12 ? 'AM' : 'PM'}</b><span class="s">${sky(h[3])}${h[2] >= 20 ? `, ${h[2]}% rain` : ''}</span></span><span class="n big">${h[1]}°</span></div>`).join('')}`);
 }
 function bail(dn = day, back1 = '', id = null) {
@@ -265,7 +270,7 @@ function bail(dn = day, back1 = '', id = null) {
     if (e.target.closest('[data-b]')) return backTo(id);
     if (!e.target.closest('[data-tell]')) return;
     if (S.me.name) status('Heading out');
-    if (sync.state === 'on' && S.me.name) { toast('They\'ll see it in the Family tab.'); shut(); return; }
+    if (sync.state === 'on' && S.me.name) { toast('They\'ll see it under More, Family.'); shut(); return; }
     // Not connected, so fall back to a normal text message.
     const text = 'Heading out. You all keep going, I\'ll text when I\'m back at the hotel.';
     try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Message copied. Paste it in your group chat.'); } } catch { /* closed the share screen */ }
@@ -285,21 +290,20 @@ function rides() {
     : gone ? `<p class="stale"><b>The last waits are from ${ago(w.at)}.</b> Too old to trust, so they're hidden. ${why}</p>`
     : old ? `<p class="stale"><b>These waits are ${span(Math.round(mins))} old.</b> ${why} Check the park's own app before you walk over.</p>`
     : `<p class="s">Waits updated ${ago(w.at)}, from ThemeParks.wiki</p>`;
-  view.innerHTML = `<div class="pad"><h1>Rides</h1><div class="chips">${Object.entries(T.P).map(([k, v]) => `<button data-park="${k}" class="${k === park ? 'on' : ''}" aria-pressed="${k === park}">${esc(v)}</button>`).join('')}</div>
-${age}${LEVEL.map((h, lv) => { const li = list.filter(x => x.r[2] === lv + 1); return li.length ? `<h2 class="sech">${h}</h2><div class="list${old ? ' faded' : ''}">${li.map(({ r, w: q }) => `<button class="it two${S.me.rode[r[0]] ? ' done' : ''}" data-ride="${r[0]}"><span><b>${S.me.fav[r[0]] ? '★ ' : ''}${esc(r[3])}</b><span class="s">${esc(r[4])}</span></span><span class="n a">${say(q)}</span></button>`).join('')}</div>` : ''; }).join('')}
-<button class="wide" data-go="passes">Passes and booked times</button></div>`;
+  view.innerHTML = `<div class="pad">${backTab('map', 'Map')}<h1>Rides</h1><div class="chips">${Object.entries(T.P).map(([k, v]) => `<button data-park="${k}" class="${k === park ? 'on' : ''}" aria-pressed="${k === park}">${esc(v)}</button>`).join('')}</div>
+${age}${LEVEL.map((h, lv) => { const li = list.filter(x => x.r[2] === lv + 1); return li.length ? `<h2 class="sech">${h}</h2><div class="list${old ? ' faded' : ''}">${li.map(({ r, w: q }) => `<button class="it two${S.me.rode[r[0]] ? ' done' : ''}" data-ride="${r[0]}"><span><b>${S.me.fav[r[0]] ? '★ ' : ''}${esc(r[3])}</b><span class="s">${esc(r[4])}</span></span><span class="n a">${say(q)}</span></button>`).join('')}</div>` : ''; }).join('')}</div>`;
   const on = view.querySelector('.chips .on'); on.parentNode.scrollLeft = on.offsetLeft - (on.parentNode.clientWidth - on.offsetWidth) / 2;
   waits(park, pi?.wiki).then(x => x && tab === 'rides' && render());
 }
 
 // ---- Passes ----
-const back = '<button class="back" data-go="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Guide</button>';
+const backTab = (k, n) => `<button class="back" data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>${n}</button>`, back = backTab('more', 'More');
 const rideRow = (b, note) => { const r = R.ride(b[1]); return `<button class="it two rt" data-edit="${b[1]}"><span><b>${esc(b[2])}</b>${r.s ? `<span class="rw">${R.span2(r)}</span>` : ''}${note ? `<span class="s">${esc(note)}</span>` : ''}</span><span class="tag ${{ booked: 'res', open: 'opt', line: 'pass' }[r.st]}">${R.LABEL[r.st]}</span></button>`; };
 const noteOf = b => R.changed(b[1]) ? '' : `${b[3]}${b[5] ? ` Book it ${T.book[b[1]][1]}.` : ''}`;
 function passes() {
   const paid = T.prices.filter(p => p[2]), sum = paid.reduce((a, p) => a + p[1] * p[2], 0), note = b => whoDid(b[1]);
   const order = l => [...l].sort((a, b) => R.ride(a[1]).s?.localeCompare(R.ride(b[1]).s || '') || 0), is = b => R.ride(b[1]).st === 'booked';
-  view.innerHTML = `<div class="pad">${back}<h1>Passes</h1><button class="wide up" data-paste="1">Update times</button>${lastPaste()}${keepLook(T.keep?.day)}
+  view.innerHTML = `<div class="pad"><h1>Passes</h1><button class="wide up" data-paste="1">Update times</button>${lastPaste()}${keepLook(T.keep?.day)}
 ${[...new Set(T.B.map(b => b[4]))].map(d => { const l = T.B.filter(b => b[4] === d), no = l.filter(b => !is(b)); return `<h2 class="sech">${esc(T.D[d - 1].w)}</h2>${A.misfits(d).length ? `<button class="wide fitp" data-fit="${d}">Fit the new pass time into the day</button>` : ''}<div class="list">${order(l.filter(is)).map(b => rideRow(b, note(b))).join('')}${no.length ? fold('open' + d, `Not booked (${no.length})`, no.map(b => rideRow(b, note(b) || b[3])).join('')) : ''}</div>`; }).join('')}
 <section class="panel folds">${fold('share', 'Text our times to someone', `<div class="row"><button class="line" data-send="1">Send our times</button></div>`)}
 ${fold('price', 'What we paid', `${T.prices.map(p => `<div class="tip"><b>${esc(p[0])}, $${p[1]} each</b>${esc(p[3])}</div>`).join('')}<p>Bought so far: about $${sum} before tax.</p>`)}
@@ -428,13 +432,13 @@ function openRide(id) {
 const status = st => put('m:' + S.me.dev, { name: S.me.name, st });
 function family() {
   if (!S.me.name) {
-    view.innerHTML = `<div class="pad"><h1>Who's this?</h1><p class="s">So the others know whose phone it is.</p><div class="who">${T.people.map(p => `<button data-name="${esc(p)}">${duck(T.people.indexOf(p), 58)}<b>${esc(p)}</b></button>`).join('')}</div></div>`; return;
+    view.innerHTML = `<div class="pad">${back}<h1>Who's this?</h1><p class="s">So the others know whose phone it is.</p><div class="who">${T.people.map(p => `<button data-name="${esc(p)}">${duck(T.people.indexOf(p), 58)}<b>${esc(p)}</b></button>`).join('')}</div></div>`; return;
   }
   const mem = Object.entries(S.sh).filter(([k, e]) => k.startsWith('m:') && e.v).sort((a, b) => b[1].at - a[1].at), meet = get('meet');
   const seen = {}, people = mem.filter(([, e]) => !seen[e.v.name] && (seen[e.v.name] = 1));
   const log = Object.entries(S.sh).filter(([k, e]) => /^(done|skip|time|ride):/.test(k) && e.v && e.by).sort((a, b) => b[1].at - a[1].at).slice(0, 8);
   const line = ([k, e]) => { const [q, id] = k.split(':'); if (q === 'ride') return `${e.v.un ? 'undid a change. ' : 'changed '}${T.B.find(b => b[1] === id)?.[2]}${e.v.un ? ' is' : ' to'} ${R.say(e.v.base ? R.plan(id) : e.v)}`; return q === 'time' ? `booked ${T.B.find(b => b[1] === id)?.[2]} for ${fmt(e.v)}` : `${q === 'done' ? 'finished' : 'skipped'} ${stopById(id)?.n}`; };
-  view.innerHTML = `<div class="pad"><h1>Family</h1><p class="s">${{ on: 'Up to date.', connecting: 'Connecting.', offline: 'No signal. Changes will send when you\'re back.', off: 'Sharing isn\'t switched on yet, so this is only on your phone.', error: 'Can\'t reach the family right now. Trying again.' }[sync.state]}</p>
+  view.innerHTML = `<div class="pad">${back}<h1>Family</h1><p class="s">${{ on: 'Up to date.', connecting: 'Connecting.', offline: 'No signal. Changes will send when you\'re back.', off: 'Sharing isn\'t switched on yet, so this is only on your phone.', error: 'Can\'t reach the family right now. Trying again.' }[sync.state]}</p>
 <div class="meet">${meet ? `<p><b>Meet here${meet.tm ? ` at ${fmt(meet.tm)}` : ''}</b></p><h2 style="margin:4px 0">${esc(meet.n)}</h2><p>${esc(S.sh.meet.by)} set this ${ago(S.sh.meet.at)}${far(meet.p) !== null ? `. ${walk(far(meet.p))} for you` : ''}</p>` : '<h2>No meeting spot</h2><p>Pick one when you split up, for when texts don\'t send.</p>'}</div>
 <div class="row even"><button class="go" data-meet="1">${meet ? 'Change it' : 'Set a spot'}</button>${meet ? '<button data-unmeet="1">Clear it</button>' : ''}${meet?.p ? '<button data-meetmap="1">Show on map</button>' : ''}</div>
 <h3 style="margin-top:26px">Tell everyone</h3><div class="chips wrap">${['All good', 'On my way', 'Need a break', 'Running late', 'Heading out'].map(x => `<button data-st="${x}" class="${get('m:' + S.me.dev)?.st === x ? 'on' : ''}">${x}</button>`).join('')}</div>
@@ -480,14 +484,19 @@ function openPic(id) {
   $('cap').onchange = e => { p.cap = e.target.value.trim(); photos.put(p); };
 }
 
+// ---- More: everything that isn't needed all day ----
+function more() {
+  const pk = packList().flatMap(k => k[1]), pr = preList(), met = get('meet');
+  const row = (k, ic, n, sub, go1) => `<button data-${go1 ? 'go' : 'open'}="${k}"><img src="art/${ic}.webp" alt=""><span><b>${n}</b><span class="s">${esc(sub)}</span></span>${CHEV}</button>`;
+  view.innerHTML = `<div class="pad"><h1>More</h1><div class="mlist">${row('family', 'i-family', 'Family', met ? `Meet at ${met.n}` : 'Status and meeting spot', 1)}${row('guide', 'i-guide', 'Guide', 'Food, tips and search', 1)}${row('pack', 'g-pack', 'Packing list', `${ticked(pk)} of ${pk.length} packed`)}${row('pre', 'g-plane', 'Before you go', `${ticked(pr)} of ${pr.length} done`)}${row('pass', 'g-world', 'World Showcase', `${Object.values(S.me.pass).filter(Boolean).length} of ${T.C.length} stamped`)}${row('memories', 'g-mem', 'Memories', pics.length ? `${pics.length} ${pics.length === 1 ? 'photo' : 'photos'}` : 'Your photos', 1)}<button data-sun="1">${SUN}<span><b>${S.me.sun ? 'Show the art again' : 'Bright sun mode'}</b><span class="s">${S.me.sun ? 'Back to the pictures' : 'Bigger, black on white'}</span></span></button></div></div>`;
+}
+
 // ---- Guide, packing, passport, search ----
 let ask = '';
 const ticked = l => l.filter(x => S.me.pack[x[0]]).length;
 const preList = () => T.pre.map((t, i) => ['pre' + i, t]);
 function guide() {
-  const pk = packList().flatMap(k => k[1]), pr = preList(), auto = T.B.filter(b => !b[5] || R.ride(b[1]).st === 'booked');
-  const tile = (k, n, ic, sub) => `<button data-open="${k}"><img src="art/g-${ic}.webp" alt=""><b>${n}</b><span class="s">${sub}</span></button>`;
-  const home = `<div class="tiles">${tile('pack', 'Packing list', 'pack', `${ticked(pk)} of ${pk.length} packed`)}${tile('passes', 'Passes', 'passes', `${auto.filter(b => R.ride(b[1]).st === 'booked').length} of ${auto.length} booked`)}${tile('pass', 'World Showcase', 'world', `${Object.values(S.me.pass).filter(Boolean).length} of ${T.C.length} stamped`)}${tile('pre', 'Before you go', 'plane', `${ticked(pr)} of ${pr.length} done`)}</div><button class="mem fdg" data-open="food"><img src="art/l-supper.webp" alt=""><span><b>Food</b><span class="s">What to eat, every day</span></span></button><button class="mem" data-open="memories"><img src="art/g-mem.webp" alt=""><span><b>Memories</b><span class="s">${pics.length ? `${pics.length} ${pics.length === 1 ? 'photo' : 'photos'}` : 'Your photos, day by day'}</span></span></button><h2 class="sech">Good to know</h2><div class="list">${T.SX.map(g => `<details><summary>${esc(g[0])}</summary>${g[1].map(tip).join('')}</details>`).join('')}</div>`;
+  const home = `<button class="mem fdg" data-open="food"><img src="art/l-supper.webp" alt=""><span><b>Food</b><span class="s">What to eat, every day</span></span></button><h2 class="sech">Good to know</h2><div class="list">${T.SX.map(g => `<details><summary>${esc(g[0])}</summary>${g[1].map(tip).join('')}</details>`).join('')}</div>`;
   const find = () => {
     const q = ask.trim().toLowerCase(); if (q.length < 2) return home;
     const hit = a => a.join(' ').toLowerCase().includes(q);
@@ -495,7 +504,7 @@ function guide() {
     const tp = T.SX.flatMap(g => g[1].map(t => [...t, g[0]])).filter(hit).slice(0, 20), rd = T.R.filter(r => hit([r[3], r[4]])), fd = F.find(q);
     return `<div class="list res">${(st.map(([i, d, t]) => `<button class="it two" data-stop="${i.id}"><span><b>${esc(i.n)}</b>${esc(t)}</span><span class="n s">${esc(d.w.slice(0, 3))}</span></button>`).join('') + (fd.length ? `<h3 class="fh">Food (${fd.length})</h3>${fd.slice(0, 12).join('')}${fd.length > 12 ? `<details class="fa"><summary>${fd.length - 12} more</summary><div class="in">${fd.slice(12).join('')}</div></details>` : ''}` : '') + rd.map(r => tip([r[3], r[4]])).join('') + tp.map(tip).join('')) || '<p>Nothing for that. Try a shorter word.</p>'}</div>`;
   };
-  view.innerHTML = `<div class="pad"><h1>Guide</h1><input type="search" id="q" placeholder="Search: blister, water, castle" aria-label="Search everything" value="${esc(ask)}"><div id="res">${find()}</div></div>`;
+  view.innerHTML = `<div class="pad">${back}<h1>Guide</h1><input type="search" id="q" placeholder="Search: blister, water, castle" aria-label="Search everything" value="${esc(ask)}"><div id="res">${find()}</div></div>`;
   $('q').oninput = () => { ask = $('q').value; $('res').innerHTML = find(); };
 }
 const tip = t => `<div class="tip"><b>${esc(t[0])}</b>${esc(t[1])}</div>`;
@@ -519,23 +528,26 @@ const meetPos = () => { const m = get('meet'); return m?.p ? [m.p.a, m.p.o] : nu
 function map() {
   mountMap(view, {
     parks: PK, names: T.P, park, filter: mapF, focus: mapView?.focus, pins: T.pins || [], next: nextFor(park), meet: get('meet') && { ...get('meet'), p: meetPos() },
-    setPark: k => { park = k; mapView = null; render(); }, setFilter: f => { mapF = f; mapView = null; render(); }, openStop, toast, sheet
+    setPark: k => { park = k; mapView = null; render(); }, setFilter: f => { mapF = f; mapView = null; render(); }, openStop, toast, sheet, rides: () => go('rides')
   });
   mapView = null;
 }
 const nextFor = k => { const d = T.D.findIndex((x, i) => i + 1 === day && x.i.some(s => parkOf(s) === k)) + 1; const i = d && stops(d).find(s => !over(s) && parkOf(s) === k && spot(s)); return i ? { id: i.id, n: i.n, p: spot(i), tm: i.tm } : null; };
 
 // ---- shell ----
-const TABS = { today: ['Today', 'today', today], map: ['Map', 'map', map], rides: ['Rides', 'rides', rides], family: ['Family', 'family', family], guide: ['Guide', 'guide', guide] };
-const SUB = { passes, memories }; // pages inside Guide
+const TABS = { today: ['Today', 'today', today], map: ['Map', 'map', map], passes: ['Passes', 'passes', passes], more: ['More', 'more', more] };
+const SUB = { rides: [rides, 'map'], family: [family, 'more'], guide: [guide, 'more'], memories: [memories, 'more'] }; // pages inside a tab
+// What still needs doing in Passes, shown as a number on the tab.
+const todo = () => T.D.filter((_, i) => i + 1 >= now().day && A.misfits(i + 1).length && !A.kept(i + 1)).length + (keepLook(T.keep?.day) ? 1 : 0);
 function go(t) { if (t === tab) { view.scrollTo({ top: 0, behavior: 'smooth' }); return; } if (SUB[t]) history.pushState({ sub: 1 }, ''); tab = t; render(); view.scrollTop = 0; }
 function render() {
   document.body.classList.toggle('sunny', !!S.me.sun);
   if (!T || sheetEl.open) return;
   document.body.classList.toggle('hb', tab === 'today'); $('bar').hidden = tab !== 'today';
   const a = document.activeElement; if (a && view.contains(a) && /INPUT|TEXTAREA/.test(a.tagName)) return; // never wipe what someone's typing
-  const y = view.scrollTop; (SUB[tab] || TABS[tab][2])(); view.scrollTop = y;
-  document.querySelectorAll('#tabs button').forEach(b => { const o = b.dataset.tab === (SUB[tab] ? 'guide' : tab); b.classList.toggle('on', o); if (o) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  const y = view.scrollTop; (SUB[tab] ? SUB[tab][0] : TABS[tab][2])(); view.scrollTop = y;
+  document.querySelectorAll('#tabs button').forEach(b => { const o = b.dataset.tab === (SUB[tab] ? SUB[tab][1] : tab); b.classList.toggle('on', o); if (o) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  const n = todo(), e = $('tabs').querySelector('.bdg'); e.hidden = !n; e.innerHTML = `${n}<span class="sr"> to check</span>`;
 }
 addEventListener('resize', () => { if (tab === 'today' && $('trail')) { drawTrail($('trail')); fitCard(); } });
 document.fonts?.ready.then(() => { if ($('trail')) { drawTrail($('trail')); fitCard(); } });
@@ -556,7 +568,7 @@ view.addEventListener('click', e => {
   else if (d.later) answer('Saved for later', BN.later(d.later, true));
   else if (d.edit || d.keep) editRide(d.edit || d.keep); else if (d.up) history.back();
   else if (d.send) sendTimes(); else if (d.paste) pasteTimes(); else if (d.unpaste) undoPaste(+d.unpaste);
-  else if (d.wx) openWeather(); else if (d.go) go(d.go);
+  else if (d.wx) openWeather(); else if (d.about) about(); else if (d.sun) { setMe('sun', !S.me.sun); view.scrollTop = 0; } else if (d.go) go(d.go);
   else if (d.open) ({ pack: () => packing(), pre: before, pass: passport, food: () => food(day) }[d.open] || (() => go(d.open)))();
   else if (tab === 'rides' && d.park) { park = d.park; render(); }
   else if (d.ride) openRide(d.ride);
@@ -582,7 +594,7 @@ async function begin({ trip, room }) {
   const n = now(); liveDay = n.day >= 1 && n.day <= T.D.length ? n.day : 0; day = liveDay || 2;
   if (n.day <= 1) day = liveDay || 1;
   park = parkOf(stops(day).find(parkOf) || {}) || 'ep';
-  $('tabs').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}"><img src="art/i-${v[1]}.webp" alt=""><span>${v[0]}</span></button>`).join('');
+  $('tabs').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}"><img src="art/i-${v[1]}.webp" alt=""><span>${v[0]}</span>${k === 'passes' ? '<i class="bdg" hidden></i>' : ''}</button>`).join('');
   $('tabs').hidden = false; $('bar').innerHTML = helpBar(); view.classList.remove('full');
   pics = await photos.all().catch(() => []);
   render(); onChange(() => { refill(); soon(); }); onGeo(soon);
