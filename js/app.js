@@ -504,7 +504,9 @@ function guide() {
     const tp = T.SX.flatMap(g => g[1].map(t => [...t, g[0]])).filter(hit).slice(0, 20), rd = T.R.filter(r => hit([r[3], r[4]])), fd = F.find(q);
     return `<div class="list res">${(st.map(([i, d, t]) => `<button class="it two" data-stop="${i.id}"><span><b>${esc(i.n)}</b>${esc(t)}</span><span class="n s">${esc(d.w.slice(0, 3))}</span></button>`).join('') + (fd.length ? `<h3 class="fh">Food (${fd.length})</h3>${fd.slice(0, 12).join('')}${fd.length > 12 ? `<details class="fa"><summary>${fd.length - 12} more</summary><div class="in">${fd.slice(12).join('')}</div></details>` : ''}` : '') + rd.map(r => tip([r[3], r[4]])).join('') + tp.map(tip).join('')) || '<p>Nothing for that. Try a shorter word.</p>'}</div>`;
   };
+  const was = new Set([...view.querySelectorAll('#res details[open]>summary')].map(e => e.textContent)); // whatever is open stays open when the page updates
   view.innerHTML = `<div class="pad">${back}<h1>Guide</h1><input type="search" id="q" placeholder="Search: blister, water, castle" aria-label="Search everything" value="${esc(ask)}"><div id="res">${find()}</div></div>`;
+  view.querySelectorAll('#res details').forEach(d => { if (was.has(d.firstElementChild.textContent)) d.open = true; });
   $('q').oninput = () => { ask = $('q').value; $('res').innerHTML = find(); };
 }
 const tip = t => `<div class="tip"><b>${esc(t[0])}</b>${esc(t[1])}</div>`;
@@ -598,7 +600,7 @@ async function begin({ trip, room }) {
   $('tabs').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${TI[v[1]]}<span>${v[0]}</span>${k === 'passes' ? '<i class="bdg" hidden></i>' : ''}</button>`).join('');
   $('tabs').hidden = false; $('bar').innerHTML = helpBar(); view.classList.remove('full');
   pics = await photos.all().catch(() => []);
-  render(); onChange(() => { refill(); soon(); }); onGeo(soon);
+  render(); onChange(() => { refill(); soon(); }); onGeo(() => /^(today|map|family)$/.test(tab) && soon()); // only pages that show distances follow the phone
   if (S.me.loc) locate();
   weather().then(x => x && render());
   startSync(room, soon).catch(() => { sync.state = 'error'; soon(); });
